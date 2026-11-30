@@ -11,9 +11,8 @@ const getSafeIndex = (value: number): number => {
     return calculateIndex(value);
 };
 
-export const formatSpeed = (bps: number | undefined): string => {
-    const safeBps: number = bps ?? 0;
-    const index: number = getSafeIndex(safeBps);
-    const size: number = safeBps / Math.pow(1024, index);
+export const formatSpeed = (bps: number = 0): string => {
+    const index: number = getSafeIndex(bps);
+    const size: number = bps / Math.pow(1024, index);
     return `${size.toFixed(1)} ${UNITS[index]}`;
 };

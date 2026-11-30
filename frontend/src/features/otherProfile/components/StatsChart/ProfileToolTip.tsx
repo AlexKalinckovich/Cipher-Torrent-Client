@@ -1,5 +1,4 @@
 import React from 'react';
-import type { StatItem } from '@/features/profile/types/profileTypes';
 import styles from './StatsChart.module.css';
 
 interface ProfileToolTipProps {
