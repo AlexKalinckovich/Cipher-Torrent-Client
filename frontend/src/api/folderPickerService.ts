@@ -5,15 +5,10 @@ const DB_VERSION = 1;
 const STORE_NAME = 'download-folders';
 
 export interface PickedFolder {
-    /** Stable id for this choice (used as the IndexedDB key). */
     id: string;
-    /** Display name of the chosen directory (e.g. "Downloads"). */
     name: string;
-    /** The directory handle; usable later to write files into the folder. */
     handle: FileSystemDirectoryHandle | null;
 }
-
-export const supportsFolderPicker = (): boolean => supported;
 
 function openDB(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {

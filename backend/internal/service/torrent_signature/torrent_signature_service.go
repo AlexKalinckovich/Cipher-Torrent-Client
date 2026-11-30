@@ -145,7 +145,7 @@ func (s *Service) signInjectAndPersist(ctx context.Context, rootDict map[string]
 	if err != nil {
 		return torrentModel.TorrentDTO{}, err
 	}
-	return s.injectAndPersist(ctx, rootDict, mi, infoHash, userID, keys, torrentCreatorPubKey, sigResult)
+	return s.injectAndPersist(ctx, rootDict, infoHash, userID, keys, torrentCreatorPubKey, sigResult)
 }
 
 func (s *Service) buildSignature(mi *metainfo.MetaInfo, infoHash []byte, keys *decryptedKeys) (*torrent_signature_service_ports.SignatureServiceResult, error) {
@@ -157,7 +157,7 @@ func (s *Service) buildSignature(mi *metainfo.MetaInfo, infoHash []byte, keys *d
 	return s.signatureBuilder.BuildPayloadAndSign(req)
 }
 
-func (s *Service) injectAndPersist(ctx context.Context, rootDict map[string]interface{}, mi *metainfo.MetaInfo, infoHash []byte, userID int64, keys *decryptedKeys, torrentCreatorPubKey []byte, sigResult *torrent_signature_service_ports.SignatureServiceResult) (torrentModel.TorrentDTO, error) {
+func (s *Service) injectAndPersist(ctx context.Context, rootDict map[string]interface{}, infoHash []byte, userID int64, keys *decryptedKeys, torrentCreatorPubKey []byte, sigResult *torrent_signature_service_ports.SignatureServiceResult) (torrentModel.TorrentDTO, error) {
 	signedBytes, err := s.injectSignature(rootDict, keys, sigResult)
 	if err != nil {
 		return torrentModel.TorrentDTO{}, err
@@ -232,44 +232,40 @@ func (s *Service) buildSignatureEntity(infoHash []byte, userID int64, sigResult 
 }
 
 func (s *Service) GetSignedTorrentFile(ctx context.Context, req torrent_signature_service_ports.GetSignedTorrentFileRequest) ([]byte, error) {
-	// 1. Download the raw InfoBytes from MinIO
 	storageReq := storage_ports.StorageIdentityRequest{
 		InfoHash:      req.InfoHash,
 		CreatorPubKey: req.CreatorPubKey,
 	}
+
 	infoBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, storageReq)
 	if err != nil {
 		return nil, err
 	}
 
-	// 2. Get ALL signatures for this torrent from the Database
 	identityReq := torrent_signature_repository_ports.TorrentIdentityRepositoryRequest{
 		InfoHash:      req.InfoHash,
 		CreatorPubKey: req.CreatorPubKey,
 	}
+
 	signatures, err := s.signatureRepo.GetSignaturesForInjection(ctx, identityReq)
 	if err != nil {
 		return nil, err
 	}
 
-	// 3. Inject all signatures into the InfoBytes dictionary
 	signedInfoBytes, err := s.injectAllSignatures(infoBytes, signatures)
 	if err != nil {
 		return nil, err
 	}
 
-	// 4. Wrap the signed info dictionary into a standard .torrent file structure
 	return s.wrapInTorrentFile(signedInfoBytes)
 }
 
-// injectAllSignatures parses the info dict, adds all signatures, and re-marshals it
 func (s *Service) injectAllSignatures(infoBytes []byte, sigs []torrent_signature_repository_ports.SignatureInjectionDTO) ([]byte, error) {
 	var rootDict map[string]interface{}
 	if err := bencode.Unmarshal(infoBytes, &rootDict); err != nil {
 		return nil, err
 	}
 
-	// Build the signatures list
 	sigsList := make([]interface{}, 0, len(sigs))
 	for _, sig := range sigs {
 		sigsList = append(sigsList, map[string]interface{}{
@@ -279,13 +275,11 @@ func (s *Service) injectAllSignatures(infoBytes []byte, sigs []torrent_signature
 		})
 	}
 
-	// Inject (or overwrite) the signatures key
 	rootDict["signatures"] = sigsList
 
 	return bencode.Marshal(rootDict)
 }
 
-// wrapInTorrentFile creates the outer {"info": ...} dictionary required for .torrent files
 func (s *Service) wrapInTorrentFile(signedInfoBytes []byte) ([]byte, error) {
 	var signedInfoMap map[string]interface{}
 	if err := bencode.Unmarshal(signedInfoBytes, &signedInfoMap); err != nil {

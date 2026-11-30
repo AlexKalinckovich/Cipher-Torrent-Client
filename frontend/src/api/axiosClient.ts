@@ -8,8 +8,6 @@ import { TokenRepository } from './tokenRepository';
 import type { AuthResponse, AuthRefreshRequest } from '../types/model/models.ts';
 
 export class HttpClient {
-    public static readonly responsibility = "Configured Axios instance with automated authentication headers and token refresh logic";
-
     private readonly instance: AxiosInstance;
     private readonly tokens: TokenRepository;
 
@@ -36,14 +34,12 @@ export class HttpClient {
         );
     }
 
-    // 2. Helper to check if the request is for a public endpoint
     private isPublicEndpoint(url: string | undefined): boolean {
         return url ? this.publicEndpoints.some((endpoint: string) => url.includes(endpoint)) : false;
     }
 
     private injectToken(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
         if (this.isPublicEndpoint(config.url)) {
-            console.log("public confing")
             return config;
         }
 
@@ -58,16 +54,15 @@ export class HttpClient {
         if (error.response?.status === 401) {
             return this.tryTokenRefresh(error.config as InternalAxiosRequestConfig);
         }
-        return Promise.reject(error);
+        throw error;
     }
 
     private async tryTokenRefresh(originalConfig: InternalAxiosRequestConfig): Promise<AxiosResponse | unknown> {
         try {
-            console.log("Trying token refresh")
             return await this.executeRefreshSequence(originalConfig);
         } catch (refreshError) {
             this.tokens.clear();
-            return Promise.reject(refreshError);
+            throw refreshError;
         }
     }
 
@@ -96,8 +91,3 @@ export class HttpClient {
 }
 
 export const api: AxiosInstance = new HttpClient().getInstance();
-
-const isDev: boolean = import.meta.env ? import.meta.env.DEV : false;
-if (isDev) {
-    //new MockServer(api);
-}

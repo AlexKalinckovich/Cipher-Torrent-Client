@@ -3,7 +3,7 @@ import type { UserStats } from '@/types/model/models.ts';
 import type { StatItem } from '@/features/profile/types/profileTypes';
 import { buildTrafficData, buildActivityData } from '@/features/profile/utils/profileUtils';
 import { ProfileStatsChart } from '../StatsChart/ProfileStatsChart';
-import { ProfileLegend } from '../StatsChart/ProfileLegend';
+import {formatAsBytes, ProfileLegend} from '../StatsChart/ProfileLegend';
 import { ProfileReputationHeader } from '../ReputationHeader/ProfileReputationHeader';
 import styles from './RightPanel.module.css';
 
@@ -20,7 +20,7 @@ export const OtherProfileRightPanel: React.FC<OtherProfileRightPanelProps> = ({ 
             <div className={styles.statsTopHalf}>
                 <div className={styles.statsHeaderRow}>
                     <div className={styles.legendWrapper}>
-                        <ProfileLegend items={trafficData} isByteFormat={true} />
+                        <ProfileLegend items={trafficData} formatValue={formatAsBytes} />
                     </div>
                     <div className={styles.chartWrapper}>
                         <ProfileStatsChart data={trafficData} />

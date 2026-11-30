@@ -3,6 +3,7 @@ import { Button, Tooltip } from 'antd';
 import { DeleteOutlined, DownloadOutlined, UserOutlined } from '@ant-design/icons';
 import type { StoreTorrent } from '@/types/model/models.ts';
 import styles from './StoreCard.module.css';
+import {formatBytes} from "@/utils/bytesFormatter.ts";
 
 interface StoreCardProps {
     torrent: StoreTorrent;
@@ -84,12 +85,3 @@ export const StoreCard: React.FC<StoreCardProps> = memo(function StoreCard({
         </div>
     );
 });
-
-const formatBytes = (bytes: number): string => {
-    if (bytes === 0) {
-        return '0 B';
-    }
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(1024));
-    return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
-};

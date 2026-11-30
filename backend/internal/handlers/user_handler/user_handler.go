@@ -160,15 +160,7 @@ func (h *UserHandler) handleUpdateBind(c *gin.Context, id int64, result json_bin
 	}
 
 	res, err := h.service.Update(c.Request.Context(), id, result.Value)
-	h.handleUpdateResult(c, res, err)
-}
-
-func (h *UserHandler) handleUpdateResult(c *gin.Context, res userModel.UserFull, err error) {
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, res)
+	h.handleWriteResult(c, res, err)
 }
 
 func (h *UserHandler) Patch(c *gin.Context) {
@@ -192,15 +184,7 @@ func (h *UserHandler) handlePatchBind(c *gin.Context, id int64, result json_bind
 	}
 
 	res, err := h.service.Patch(c.Request.Context(), id, result.Value)
-	h.handlePatchResult(c, res, err)
-}
-
-func (h *UserHandler) handlePatchResult(c *gin.Context, res userModel.UserFull, err error) {
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, res)
+	h.handleWriteResult(c, res, err)
 }
 
 func (h *UserHandler) UpdateAvatar(c *gin.Context) {
@@ -254,8 +238,14 @@ func (h *UserHandler) handleDeleteResult(c *gin.Context, err error) {
 	c.Status(http.StatusNoContent)
 }
 
-// sanitizeExt extracts a safe lowercase file extension from a filename, defaulting
-// to "jpg" when none is present.
+func (h *UserHandler) handleWriteResult(c *gin.Context, res userModel.UserFull, err error) {
+	if err != nil {
+		h.fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}
+
 func sanitizeExt(filename string) string {
 	ext := strings.ToLower(filepath.Ext(filename))
 	ext = strings.TrimPrefix(ext, ".")
