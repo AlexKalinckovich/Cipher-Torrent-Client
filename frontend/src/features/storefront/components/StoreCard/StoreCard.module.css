@@ -39,7 +39,7 @@
     text-transform: uppercase;
     letter-spacing: 0.4px;
     color: #b37feb;
-    background: rgba(179, 127, 235, 0.12);
+    background: #2b243b;
     border: 1px solid rgba(179, 127, 235, 0.4);
     padding: 2px 8px;
     border-radius: 999px;
@@ -73,4 +73,15 @@
     display: flex;
     gap: 8px;
     width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card {
+        transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    .card:hover,
+    .card:active {
+        transform: none;
+    }
 }

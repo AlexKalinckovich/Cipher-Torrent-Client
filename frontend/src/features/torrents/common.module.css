@@ -46,6 +46,14 @@
     animation-delay: -8s;
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .backgroundBlob1,
+    .backgroundBlob2,
+    .backgroundBlob3 {
+        animation: none;
+    }
+}
+
 @keyframes floatBlob {
     0% {
         transform: translate(0, 0) scale(1);

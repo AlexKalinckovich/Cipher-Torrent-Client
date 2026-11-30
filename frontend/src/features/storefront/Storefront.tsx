@@ -134,8 +134,6 @@ export const Storefront: React.FC = () => {
         });
     }, [deletePublished]);
 
-    
-    
     const handleUpload = useCallback(async (file: File): Promise<void> => {
         try {
             const created: TorrentDTO = await createTorrent(file);
@@ -151,6 +149,46 @@ export const Storefront: React.FC = () => {
             void message.error(`Failed to upload torrent: ${errorMessage}`);
         }
     }, [createTorrent, signTorrent, queryClient]);
+
+    const renderTorrentContent = (): React.ReactNode => {
+        if (prepared.length === 0) {
+            return (
+                <div className={styles.emptyState}>
+                    <Empty description="No torrents published yet" />
+                </div>
+            );
+        }
+
+        if (results.length === 0) {
+            return (
+                <div className={styles.emptyState}>
+                    <Empty description={`No torrents match "${query}"`} />
+                </div>
+            );
+        }
+
+        return (
+            <div
+                className={styles.grid}
+                style={{ opacity: isStale ? 0.6 : 1, transition: 'opacity 150ms' }}
+            >
+                {results.map((item) => (
+                    <StoreCard
+                        key={`${item.torrent.info_hash}-${item.torrent.creator_public_key}`}
+                        torrent={item.torrent}
+                        isOwn={item.isOwn}
+                        isLoading={
+                            (isAdding && downloadingHash === item.torrent.info_hash) ||
+                            downloadingHash === item.torrent.info_hash
+                        }
+                        isDeleting={deletingHash === item.torrent.info_hash}
+                        onDownload={() => handleDownload(item.torrent)}
+                        onDelete={() => handleDelete(item.torrent)}
+                    />
+                ))}
+            </div>
+        );
+    };
 
     if (isLoading) {
         return (
@@ -220,35 +258,7 @@ export const Storefront: React.FC = () => {
                 {isStale && <span className={styles.searchHint}>Filtering…</span>}
             </div>
 
-            {prepared.length === 0 ? (
-                <div className={styles.emptyState}>
-                    <Empty description="No torrents published yet" />
-                </div>
-            ) : results.length === 0 ? (
-                <div className={styles.emptyState}>
-                    <Empty description={`No torrents match "${query}"`} />
-                </div>
-            ) : (
-                <div
-                    className={styles.grid}
-                    style={{ opacity: isStale ? 0.6 : 1, transition: 'opacity 150ms' }}
-                >
-                    {results.map((item) => (
-                        <StoreCard
-                            key={`${item.torrent.info_hash}-${item.torrent.creator_public_key}`}
-                            torrent={item.torrent}
-                            isOwn={item.isOwn}
-                            isLoading={
-                                (isAdding && downloadingHash === item.torrent.info_hash) ||
-                                downloadingHash === item.torrent.info_hash
-                            }
-                            isDeleting={deletingHash === item.torrent.info_hash}
-                            onDownload={() => handleDownload(item.torrent)}
-                            onDelete={() => handleDelete(item.torrent)}
-                        />
-                    ))}
-                </div>
-            )}
+            {renderTorrentContent()}
         </div>
     );
 };

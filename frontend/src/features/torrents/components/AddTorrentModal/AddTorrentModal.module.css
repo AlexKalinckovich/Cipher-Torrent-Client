@@ -178,7 +178,7 @@
 }
 
 .submitBtn {
-    background: rgba(16, 185, 129, 0.15);
+    background: #0d2022;
     color: #10b981;
     border: 1px solid #10b981;
     padding: 14px;
@@ -195,7 +195,7 @@
 }
 
 .submitBtn:hover {
-    background: rgba(16, 185, 129, 0.8);
+    background: #0b6b47;
     color: #fff;
     border-color: #34d399;
     box-shadow: 0 0 20px rgba(16, 185, 129, 0.6);
@@ -209,4 +209,22 @@
 @keyframes slideUp {
     from { transform: translateY(20px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .overlay {
+        animation: none;
+    }
+
+    .modal {
+        animation: none;
+    }
+
+    .closeBtn {
+        transition: color 0.3s ease, text-shadow 0.3s ease;
+    }
+
+    .closeBtn:hover {
+        transform: none;
+    }
 }

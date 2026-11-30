@@ -22,7 +22,6 @@ const ActiveDetailsPanelComponent: React.FC<ActiveDetailsPanelProps> = ({ packet
 
             <div className={styles.dataBlock}>
                 <span className={styles.dataLabel}>Raw Payload (Base64)</span>
-                <div className={styles.dataContent}>{packet.raw_payload_base64}</div>
             </div>
 
             <OptionalReputationBlock payload={packet.reputation_payload} />
