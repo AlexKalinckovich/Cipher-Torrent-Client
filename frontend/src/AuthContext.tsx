@@ -1,7 +1,20 @@
-import React, { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import React, {
+    createContext,
+    useContext,
+    useState,
+    useEffect,
+    useMemo,
+    useCallback,
+    type ReactNode,
+} from 'react';
 import { authService } from '@/api/authService.ts';
 import { TokenRepository } from '@/api/tokenRepository';
-import type { UserFull, AuthLoginRequest, AuthRegisterRequest, AuthResponse } from '@/types/model/models.ts';
+import type {
+    UserFull,
+    AuthLoginRequest,
+    AuthRegisterRequest,
+    AuthResponse,
+} from '@/types/model/models.ts';
 
 interface AuthContextType {
     user: UserFull | null;
@@ -16,12 +29,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const tokenRepo = new TokenRepository();
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-    
-    
-    const [user, setUser] = useState<UserFull | null>(tokenRepo.getUser());
-
-    
-    const [isLoading, setIsLoading] = useState(!user);
+    const [user, setUser] = useState<UserFull | null>(() => tokenRepo.getUser());
+    const [isLoading, setIsLoading] = useState(() => !tokenRepo.getUser());
 
     useEffect(() => {
         const initializeAuth = async () => {
@@ -31,10 +40,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             if (token && !cachedUser) {
                 try {
                     const profile: UserFull = await authService.getProfile();
-                    tokenRepo.setUser(profile); 
+                    tokenRepo.setUser(profile);
                     setUser(profile);
-                } catch (error) {
-                    tokenRepo.clear(); 
+                } catch {
+                    tokenRepo.clear();
                 }
             }
             setIsLoading(false);
@@ -42,48 +51,42 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         void initializeAuth();
     }, []);
 
-    const login = async (req: AuthLoginRequest) => {
+    const login = useCallback(async (req: AuthLoginRequest) => {
         const authResponse: AuthResponse = await authService.login(req);
-
-        
         tokenRepo.setAccessToken(authResponse.access_token);
         tokenRepo.setRefreshToken(authResponse.refresh_token);
-
-        
-        
         const profile: UserFull = authResponse.user;
         tokenRepo.setUser(profile);
         setUser(profile);
-    };
+    }, []);
 
-    const register = async (req: AuthRegisterRequest) => {
+    const register = useCallback(async (req: AuthRegisterRequest) => {
         const authResponse: AuthResponse = await authService.register(req);
-
         tokenRepo.setAccessToken(authResponse.access_token);
         tokenRepo.setRefreshToken(authResponse.refresh_token);
-
         const profile = authResponse.user as unknown as UserFull;
         tokenRepo.setUser(profile);
         setUser(profile);
-    };
+    }, []);
 
-    const logout = () => {
-        tokenRepo.clear(); 
+    const logout = useCallback(() => {
+        tokenRepo.clear();
         setUser(null);
-    };
+    }, []);
 
-    return (
-        <AuthContext.Provider value={{
+    const value = useMemo<AuthContextType>(
+        () => ({
             user,
             isAuthenticated: !!user,
             isLoading,
             login,
             register,
-            logout
-        }}>
-            {children}
-        </AuthContext.Provider>
+            logout,
+        }),
+        [user, isLoading, login, register, logout],
     );
+
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = (): AuthContextType => {

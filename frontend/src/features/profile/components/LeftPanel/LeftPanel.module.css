@@ -123,8 +123,8 @@
     padding: 16px 20px;
     border: 1px solid rgba(124, 58, 237, 0.4);
     border-radius: 14px;
-    background: linear-gradient(135deg, rgba(124, 58, 237, 0.25), rgba(192, 132, 252, 0.15));
-    color: #e9d5ff;
+    background: linear-gradient(135deg, #7c3aed, #5b21b6);
+    color: #ffffff;
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;

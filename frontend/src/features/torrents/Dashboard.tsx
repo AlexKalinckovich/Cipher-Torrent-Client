@@ -4,7 +4,7 @@ import { message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type {ProgressLog, TorrentDTO, TorrentIdentity} from '@/types/model/models.ts';
 import { useTorrents } from '@/hooks/useTorrents.ts';
-import { formatBytes } from '@/utils/DashboardScreenUtils/bytesFormatter.ts';
+import { formatBytes } from '@/utils/bytesFormatter.ts';
 import { getFilteredTorrents } from '@/utils/DashboardScreenUtils/dashboardDataFilterUtils.ts';
 import type { DashboardStats } from './types/dashboardTypes';
 import { StatusBadge } from './components/StatusBadge/StatusBadge';

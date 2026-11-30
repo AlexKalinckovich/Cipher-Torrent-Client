@@ -7,7 +7,8 @@
     overflow: hidden;
 }
 
-.backgroundBlob1, .backgroundBlob2 {
+.backgroundBlob1,
+.backgroundBlob2 {
     position: absolute;
     border-radius: 50%;
     filter: blur(120px);
@@ -48,4 +49,12 @@
     margin-top: 20px;
     height: calc(100vh - 50px);
     overflow: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .backgroundBlob1,
+    .backgroundBlob2 {
+        animation: none;
+        transform: scale(1.05) translate(15px, 15px);
+    }
 }

@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
-import { formatBytes } from '@/utils/DashboardScreenUtils/bytesFormatter.ts';
+import { formatBytes } from '@/utils/bytesFormatter.ts';
 import type { StatsSectionProps } from '@/features/torrents/types/dashboardTypes';
 import styles from './StatsSection.module.css';
 

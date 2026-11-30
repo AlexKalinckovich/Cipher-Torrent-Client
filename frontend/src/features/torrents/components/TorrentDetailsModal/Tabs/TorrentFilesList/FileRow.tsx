@@ -1,7 +1,7 @@
 import React, { memo } from 'react';
 import { FileOutlined } from '@ant-design/icons';
 import type { TorrentFile } from '@/types/model/models.ts';
-import { formatBytes } from '@/utils/DashboardScreenUtils/bytesFormatter.ts';
+import { formatBytes } from '@/utils/bytesFormatter.ts';
 import styles from './TorrentFilesList.module.css';
 
 interface FileRowProps {

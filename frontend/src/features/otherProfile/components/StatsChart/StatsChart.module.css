@@ -76,3 +76,13 @@
     font-size: 26px;
     font-weight: 800;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .legendItem {
+        transition: border-color 0.3s;
+    }
+
+    .legendItem:hover {
+        transform: none;
+    }
+}

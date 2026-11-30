@@ -10,6 +10,7 @@ ENV CGO_ENABLED=0
 RUN go build -o openapi .
 
 FROM scratch AS runtime
+USER 1001:1001
 ENV GIN_MODE=release
 COPY --from=build /model/src/openapi ./
 EXPOSE 8080/tcp
