@@ -5,13 +5,11 @@ import (
 	"mime/multipart"
 )
 
-// TorrentIdentity represents the unique identity of a torrent
 type TorrentIdentity struct {
 	InfoHash      []byte
 	CreatorPubKey []byte
 }
 
-// UserTorrentIdentity extends TorrentIdentity with user context
 type UserTorrentIdentity struct {
 	UserID        int64
 	InfoHash      []byte
@@ -24,14 +22,12 @@ type CreateTorrentRequest struct {
 	CreatorPublicKey []byte
 }
 
-// AddTorrentRequest represents a request to add an existing torrent to user's list
 type AddTorrentRequest struct {
 	UserID        int64
 	InfoHash      []byte
 	CreatorPubKey []byte
 }
 
-// UpdateTorrentStatusRequest represents a request to update torrent status
 type UpdateTorrentStatusRequest struct {
 	UserID        int64
 	InfoHash      []byte
@@ -39,7 +35,6 @@ type UpdateTorrentStatusRequest struct {
 	Status        torrentModel.TorrentStatus
 }
 
-// UpdateTorrentProgressRequest represents a request to update torrent progress
 type UpdateTorrentProgressRequest struct {
 	UserID        int64
 	InfoHash      []byte
@@ -47,7 +42,6 @@ type UpdateTorrentProgressRequest struct {
 	Progress      float32
 }
 
-// ProgressUpdateBody represents the JSON body for progress updates
 type ProgressUpdateBody struct {
 	Progress float32 `json:"progress"`
 }

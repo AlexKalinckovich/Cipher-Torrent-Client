@@ -2,8 +2,6 @@ import type {AxiosRequestConfig} from 'axios';
 import {type AuthLoginRequest, type AuthRegisterRequest, type AuthResponse, type ApiError } from '../types/model/models.ts';
 
 export class AuthMockHandlers {
-    public static readonly responsibility = "Intercept authentication requests and provide scenario-based mocked ApiError or AuthResponse";
-
     public handleLogin(config: AxiosRequestConfig): [number, AuthResponse | ApiError] {
         const body: AuthLoginRequest = JSON.parse(config.data);
         console.log(body)

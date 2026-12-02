@@ -1,13 +1,7 @@
+import type { ReputationReceipt } from '../Reputation/reputationReceipt';
 export type PacketDirection = 'inbound' | 'outbound';
 
-export interface ReputationReceipt {
-    info_hash: string;
-    from_pub_key: string;
-    to_pub_key: string;
-    piece_index: number;
-    byte_count: number;
-    timestamp: number;
-}
+
 
 export interface PacketLog {
     id: number;

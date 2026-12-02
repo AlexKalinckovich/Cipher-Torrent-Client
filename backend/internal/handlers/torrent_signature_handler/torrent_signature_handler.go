@@ -2,11 +2,13 @@ package torrent_signature_handler
 
 import (
 	"fmt"
+	"net/http"
+
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/handlers/common"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent_signature/torrent_signature_service_ports"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/decoders/base64_decoder"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/decoders/hex_decoder"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/json_binder"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -38,27 +40,28 @@ func (h *TorrentSignatureHandler) RegisterRoutes(rg *gin.RouterGroup) {
 func (h *TorrentSignatureHandler) Sign(c *gin.Context) {
 	req, err := h.buildSignRequest(c)
 	if err != nil {
-		h.fail(c, err)
+		common.Fail(c, err)
 		return
 	}
 	h.executeSign(c, req)
 }
+
 func (h *TorrentSignatureHandler) GetSignedTorrent(c *gin.Context) {
 	var jsonReq GetSignedTorrentJSON
 	if err := c.ShouldBindJSON(&jsonReq); err != nil {
-		h.fail(c, err)
+		common.Fail(c, err)
 		return
 	}
 
 	infoHash, err := hex_decoder.DecodeHexParam(jsonReq.InfoHash)
 	if err != nil {
-		h.fail(c, err)
+		common.Fail(c, err)
 		return
 	}
 
 	creatorPubKey, err := base64_decoder.DecodeBase64Param(jsonReq.CreatorPubKey)
 	if err != nil {
-		h.fail(c, err)
+		common.Fail(c, err)
 		return
 	}
 
@@ -69,7 +72,7 @@ func (h *TorrentSignatureHandler) GetSignedTorrent(c *gin.Context) {
 
 	fileBytes, err := h.service.GetSignedTorrentFile(c.Request.Context(), req)
 	if err != nil {
-		h.fail(c, err)
+		common.Fail(c, err)
 		return
 	}
 
@@ -107,29 +110,11 @@ func (h *TorrentSignatureHandler) buildFinalRequest(infoHash []byte, creatorPubK
 	return torrent_signature_service_ports.SignTorrentServiceRequest{
 		InfoHash:      infoHash,
 		CreatorPubKey: creatorPubKey,
-		UserID:        h.extractUserID(c),
+		UserID:        common.UserID(c),
 	}
 }
 
 func (h *TorrentSignatureHandler) executeSign(c *gin.Context, req torrent_signature_service_ports.SignTorrentServiceRequest) {
 	dto, err := h.service.SignTorrent(c.Request.Context(), req)
-	h.respond(c, http.StatusOK, dto, err)
-}
-
-func (h *TorrentSignatureHandler) extractUserID(c *gin.Context) int64 {
-	val, _ := c.Get("user_id")
-	return val.(int64)
-}
-
-func (h *TorrentSignatureHandler) respond(c *gin.Context, status int, data any, err error) {
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	c.JSON(status, data)
-}
-
-func (h *TorrentSignatureHandler) fail(c *gin.Context, err error) {
-	_ = c.Error(err)
-	c.Abort()
+	common.Respond(c, http.StatusOK, dto, err)
 }

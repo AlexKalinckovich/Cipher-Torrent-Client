@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import type { UserStats } from '@/types/model/models.ts';
 import type { StatItem } from '@/features/profile/types/profileTypes';
-import { buildTrafficData, buildActivityData } from '@/features/profile/utils/profileUtils';
+import { buildTrafficData, buildActivityData, formatAsBytes } from '@/features/profile/utils/profileUtils';
 import { ProfileStatsChart } from '../StatsChart/ProfileStatsChart';
 import { ProfileLegend } from '../StatsChart/ProfileLegend';
 import { ProfileRecentTorrents } from '../RecentTorrents/ProfileRecentTorrents';
@@ -10,9 +10,10 @@ import styles from './RightPanel.module.css';
 
 interface ProfileRightPanelProps {
     stats?: UserStats;
+    showRecentTorrents?: boolean;
 }
 
-export const ProfileRightPanel: React.FC<ProfileRightPanelProps> = ({ stats }) => {
+export const ProfileRightPanel: React.FC<ProfileRightPanelProps> = ({ stats, showRecentTorrents = true }) => {
     const trafficData: StatItem[] = useMemo(() => buildTrafficData(stats), [stats]);
     const activityData: StatItem[] = useMemo(() => buildActivityData(stats), [stats]);
 
@@ -21,7 +22,7 @@ export const ProfileRightPanel: React.FC<ProfileRightPanelProps> = ({ stats }) =
             <div className={styles.statsTopHalf}>
                 <div className={styles.statsHeaderRow}>
                     <div className={styles.legendWrapper}>
-                        <ProfileLegend items={trafficData} isByteFormat={true} />
+                        <ProfileLegend items={trafficData} formatValue={formatAsBytes} />
                     </div>
                     <div className={styles.chartWrapper}>
                         <ProfileStatsChart data={trafficData} />
@@ -35,7 +36,7 @@ export const ProfileRightPanel: React.FC<ProfileRightPanelProps> = ({ stats }) =
                 </div>
             </div>
 
-            <ProfileRecentTorrents />
+            {showRecentTorrents && <ProfileRecentTorrents />}
         </div>
     );
 };

@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Spin, Alert } from 'antd';
-import { OtherProfileLeftPanel } from './components/LeftPanel/OtherProfileLeftPanel';
-import { OtherProfileRightPanel } from './components/RightPanel/OtherProfileRightPanel';
-import styles from './common.module.css';
 import { userService } from '@/api/userService.ts';
 import type { UserFull } from '@/types/model/models.ts';
+import { ProfileView } from './ProfileView';
+import styles from './common.module.css';
 
 export const OtherUserProfile: React.FC = () => {
     const { publicKey } = useParams<{ publicKey: string }>();
@@ -71,14 +70,5 @@ export const OtherUserProfile: React.FC = () => {
         );
     }
 
-    return (
-        <div className={styles.pageContainer}>
-            <div className={styles.backgroundBlob1} />
-            <div className={styles.backgroundBlob2} />
-            <div className={styles.mainGrid}>
-                <OtherProfileLeftPanel user={user} />
-                <OtherProfileRightPanel stats={user.stats} />
-            </div>
-        </div>
-    );
+    return <ProfileView user={user} showPublicKey={false} showStoreButton={false} showRecentTorrents={false} />;
 };

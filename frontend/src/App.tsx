@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Dashboard } from './features/torrents/Dashboard';
 import {Authentication} from "./features/auth/Authentication.tsx";
 import {Profile} from "./features/profile/Profile.tsx";
-import {OtherUserProfile} from "./features/otherProfile/OtherUserProfile.tsx";
+import {OtherUserProfile} from "./features/profile/OtherUserProfile.tsx";
 import {PacketInspector} from "@/features/packetInspector/PacketInspector.tsx";
 import {Storefront} from "@/features/storefront/Storefront.tsx";
 
