@@ -1,20 +1,13 @@
 package ports
 
-import "context"
+import (
+	"context"
 
-type StorageUploadRequest struct {
-	InfoHash      []byte
-	CreatorPubKey []byte
-	FileBytes     []byte
-}
-
-type StorageIdentityRequest struct {
-	InfoHash      []byte
-	CreatorPubKey []byte
-}
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
+)
 
 type TorrentStoragePort interface {
-	UploadBaseTorrent(ctx context.Context, req StorageUploadRequest) error
-	DownloadBaseTorrent(ctx context.Context, req StorageIdentityRequest) ([]byte, error)
-	DeleteTorrent(ctx context.Context, req StorageIdentityRequest) error
+	UploadBaseTorrent(ctx context.Context, identity models.TorrentIdentity, fileBytes []byte) error
+	DownloadBaseTorrent(ctx context.Context, identity models.TorrentIdentity) ([]byte, error)
+	DeleteTorrent(ctx context.Context, identity models.TorrentIdentity) error
 }

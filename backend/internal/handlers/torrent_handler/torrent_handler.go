@@ -1,15 +1,16 @@
 package torrent_handler
 
 import (
+	"log"
+	"mime/multipart"
+	"net/http"
+
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/handlers/common"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent/service_ports"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/decoders/base64_decoder"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/decoders/hex_decoder"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/json_binder"
-	"log"
-	"mime/multipart"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -55,7 +56,6 @@ func (h *TorrentHandler) Create(c *gin.Context) {
 	}
 	defer file.Close()
 	h.buildAndExecuteCreate(c, file)
-
 }
 
 func (h *TorrentHandler) buildAndExecuteCreate(c *gin.Context, file multipart.File) {
@@ -65,7 +65,7 @@ func (h *TorrentHandler) buildAndExecuteCreate(c *gin.Context, file multipart.Fi
 		common.Fail(c, err)
 		return
 	}
-	req := service_ports.CreateTorrentServiceRequest{
+	req := models.CreateTorrentRequest{
 		UserID:           common.UserID(c),
 		CreatorPublicKey: creatorPubKey,
 		File:             file,
@@ -80,22 +80,12 @@ func (h *TorrentHandler) Add(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	h.executeAdd(c, identity)
-}
-
-func (h *TorrentHandler) executeAdd(c *gin.Context, identity models.TorrentIdentity) {
-	req := service_ports.AddTorrentServiceRequest{
-		UserID:        common.UserID(c),
-		InfoHash:      identity.InfoHash,
-		CreatorPubKey: identity.CreatorPubKey,
-	}
-	err := h.service.Add(c.Request.Context(), req)
+	err = h.service.Add(c.Request.Context(), userTorrentIdentity(c, identity))
 	common.RespondEmpty(c, http.StatusOK, err)
 }
 
 func (h *TorrentHandler) GetUserTorrents(c *gin.Context) {
-	userID := common.UserID(c)
-	res, err := h.service.GetUserTorrents(c.Request.Context(), userID)
+	res, err := h.service.GetUserTorrents(c.Request.Context(), common.UserID(c))
 	common.Respond(c, http.StatusOK, res, err)
 }
 
@@ -110,11 +100,7 @@ func (h *TorrentHandler) GetByInfoHash(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	res, err := h.service.GetByInfoHash(c.Request.Context(), service_ports.TorrentIdentityServiceRequest{
-		UserID:        common.UserID(c),
-		InfoHash:      identity.InfoHash,
-		CreatorPubKey: identity.CreatorPubKey,
-	})
+	res, err := h.service.GetByInfoHash(c.Request.Context(), identity)
 	common.Respond(c, http.StatusOK, res, err)
 }
 
@@ -124,11 +110,7 @@ func (h *TorrentHandler) PauseTorrent(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	err = h.service.PauseTorrent(c.Request.Context(), service_ports.TorrentIdentityServiceRequest{
-		UserID:        common.UserID(c),
-		InfoHash:      identity.InfoHash,
-		CreatorPubKey: identity.CreatorPubKey,
-	})
+	err = h.service.PauseTorrent(c.Request.Context(), userTorrentIdentity(c, identity))
 	common.RespondEmpty(c, http.StatusOK, err)
 }
 
@@ -138,11 +120,7 @@ func (h *TorrentHandler) ResumeTorrent(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	err = h.service.ResumeTorrent(c.Request.Context(), service_ports.TorrentIdentityServiceRequest{
-		UserID:        common.UserID(c),
-		InfoHash:      identity.InfoHash,
-		CreatorPubKey: identity.CreatorPubKey,
-	})
+	err = h.service.ResumeTorrent(c.Request.Context(), userTorrentIdentity(c, identity))
 	common.RespondEmpty(c, http.StatusOK, err)
 }
 
@@ -152,42 +130,36 @@ func (h *TorrentHandler) UpdateProgress(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	h.processProgressUpdate(c, identity)
-}
-
-func (h *TorrentHandler) processProgressUpdate(c *gin.Context, identity models.TorrentIdentity) {
 	var reqBody models.ProgressUpdateBody
 	if err := c.ShouldBindJSON(&reqBody); err != nil {
 		common.Fail(c, err)
 		return
 	}
-	req := service_ports.UpdateProgressServiceRequest{
-		UserID:        common.UserID(c),
-		InfoHash:      identity.InfoHash,
-		CreatorPubKey: identity.CreatorPubKey,
-		Progress:      reqBody.Progress,
+	req := models.UserTorrentProgressRequest{
+		UserTorrentIdentity: userTorrentIdentity(c, identity),
+		Progress:            reqBody.Progress,
 	}
-	err := h.service.UpdateProgress(c.Request.Context(), req)
+	err = h.service.UpdateProgress(c.Request.Context(), req)
 	common.RespondEmpty(c, http.StatusOK, err)
 }
 
 func (h *TorrentHandler) DeleteTorrent(c *gin.Context) {
-	userIdentity, err := h.extractUserTorrentIdentity(c)
+	identity, err := h.extractTorrentIdentity(c)
 	if err != nil {
 		common.Fail(c, err)
 		return
 	}
-	err = h.service.DeleteTorrent(c.Request.Context(), userIdentity)
+	err = h.service.DeleteTorrent(c.Request.Context(), userTorrentIdentity(c, identity))
 	common.RespondEmpty(c, http.StatusOK, err)
 }
 
 func (h *TorrentHandler) DeletePublishedTorrent(c *gin.Context) {
-	userIdentity, err := h.extractUserTorrentIdentity(c)
+	identity, err := h.extractTorrentIdentity(c)
 	if err != nil {
 		common.Fail(c, err)
 		return
 	}
-	err = h.service.DeletePublishedTorrent(c.Request.Context(), userIdentity)
+	err = h.service.DeletePublishedTorrent(c.Request.Context(), userTorrentIdentity(c, identity))
 	common.RespondEmpty(c, http.StatusOK, err)
 }
 
@@ -209,12 +181,7 @@ func (h *TorrentHandler) extractCreatorPubKey(c *gin.Context) ([]byte, error) {
 }
 
 func (h *TorrentHandler) extractTorrentIdentity(c *gin.Context) (models.TorrentIdentity, error) {
-	type torrentIdentityRequest struct {
-		InfoHash      string `json:"info_hash"`
-		CreatorPubKey string `json:"creator_pub_key"`
-	}
-
-	bindRes := json_binder.BindJSON[torrentIdentityRequest](c)
+	bindRes := json_binder.BindJSON[models.TorrentIdentityRequest](c)
 	if bindRes.Err != nil {
 		return models.TorrentIdentity{}, bindRes.Err
 	}
@@ -235,14 +202,9 @@ func (h *TorrentHandler) extractTorrentIdentity(c *gin.Context) (models.TorrentI
 	}, nil
 }
 
-func (h *TorrentHandler) extractUserTorrentIdentity(c *gin.Context) (models.UserTorrentIdentity, error) {
-	identity, err := h.extractTorrentIdentity(c)
-	if err != nil {
-		return models.UserTorrentIdentity{}, err
-	}
+func userTorrentIdentity(c *gin.Context, identity models.TorrentIdentity) models.UserTorrentIdentity {
 	return models.UserTorrentIdentity{
-		UserID:        common.UserID(c),
-		InfoHash:      identity.InfoHash,
-		CreatorPubKey: identity.CreatorPubKey,
-	}, nil
+		UserID:          common.UserID(c),
+		TorrentIdentity: identity,
+	}
 }

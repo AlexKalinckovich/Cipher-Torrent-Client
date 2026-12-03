@@ -8,8 +8,9 @@ import (
 	torrentMapper "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/mapper/torrent/entity"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/meta_data_extractor"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/repository_error_translator"
-	repository_port "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/repository_ports"
+	repository_ports "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/repository_ports"
 	generated "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent/generated"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
 )
 
@@ -29,7 +30,7 @@ func NewTorrentRepository(database *sql.DB, queries *generated.Queries) *Torrent
 	}
 }
 
-func (r *TorrentRepository) CreateTorrent(ctx context.Context, req repository_port.CreateTorrentRepositoryRequest) error {
+func (r *TorrentRepository) CreateTorrent(ctx context.Context, req repository_ports.CreateTorrentRepositoryRequest) error {
 	params := generated.CreateTorrentParams{
 		InfoHash:         req.Entity.InfoHash,
 		InfoBytes:        req.Entity.InfoBytes,
@@ -44,18 +45,18 @@ func (r *TorrentRepository) CreateTorrent(ctx context.Context, req repository_po
 	return r.translator.TranslateTorrentError(err)
 }
 
-func (r *TorrentRepository) CreateUserTorrent(ctx context.Context, req repository_port.CreateUserTorrentRepositoryRequest) error {
+func (r *TorrentRepository) CreateUserTorrent(ctx context.Context, req models.UserTorrentIdentity, status torrentModel.TorrentStatus) error {
 	params := generated.CreateUserTorrentParams{
 		UserID:           req.UserID,
 		TorrentInfoHash:  req.InfoHash,
 		CreatorPublicKey: req.CreatorPubKey,
-		Status:           string(req.Status),
+		Status:           string(status),
 	}
 	_, err := r.queries.CreateUserTorrent(ctx, params)
 	return r.translator.TranslateTorrentError(err)
 }
 
-func (r *TorrentRepository) GetTorrentByIdentity(ctx context.Context, req repository_port.TorrentIdentityRepositoryRequest) (torrentModel.TorrentEntity, error) {
+func (r *TorrentRepository) GetTorrentByIdentity(ctx context.Context, req models.TorrentIdentity) (torrentModel.TorrentEntity, error) {
 	params := generated.GetTorrentByIdentityParams{
 		InfoHash:         req.InfoHash,
 		CreatorPublicKey: req.CreatorPubKey,
@@ -145,9 +146,9 @@ func (r *TorrentRepository) mapRowToSignatureDTO(row generated.GetUserTorrentsRo
 	}
 }
 
-func (r *TorrentRepository) UpdateUserTorrentStatus(ctx context.Context, req repository_port.UpdateStatusRepositoryRequest) error {
+func (r *TorrentRepository) UpdateUserTorrentStatus(ctx context.Context, req models.UserTorrentIdentity, status torrentModel.TorrentStatus) error {
 	params := generated.UpdateUserTorrentStatusParams{
-		Status:           string(req.Status),
+		Status:           string(status),
 		UserID:           req.UserID,
 		TorrentInfoHash:  req.InfoHash,
 		CreatorPublicKey: req.CreatorPubKey,
@@ -156,7 +157,7 @@ func (r *TorrentRepository) UpdateUserTorrentStatus(ctx context.Context, req rep
 	return r.translator.TranslateTorrentError(err)
 }
 
-func (r *TorrentRepository) UpdateUserTorrentProgress(ctx context.Context, req repository_port.UpdateProgressRepositoryRequest) error {
+func (r *TorrentRepository) UpdateUserTorrentProgress(ctx context.Context, req models.UserTorrentProgressRequest) error {
 	params := generated.UpdateUserTorrentProgressParams{
 		Progress:         float64(req.Progress),
 		UserID:           req.UserID,
@@ -167,7 +168,7 @@ func (r *TorrentRepository) UpdateUserTorrentProgress(ctx context.Context, req r
 	return r.translator.TranslateTorrentError(err)
 }
 
-func (r *TorrentRepository) DeleteUserTorrent(ctx context.Context, req repository_port.UserTorrentIdentityRepositoryRequest) error {
+func (r *TorrentRepository) DeleteUserTorrent(ctx context.Context, req models.UserTorrentIdentity) error {
 	params := generated.DeleteUserTorrentParams{
 		UserID:           req.UserID,
 		TorrentInfoHash:  req.InfoHash,
@@ -177,7 +178,7 @@ func (r *TorrentRepository) DeleteUserTorrent(ctx context.Context, req repositor
 	return r.translator.TranslateTorrentError(err)
 }
 
-func (r *TorrentRepository) DeleteTorrentByIdentity(ctx context.Context, req repository_port.TorrentIdentityRepositoryRequest) error {
+func (r *TorrentRepository) DeleteTorrentByIdentity(ctx context.Context, req models.TorrentIdentity) error {
 	params := generated.DeleteTorrentByIdentityParams{
 		InfoHash:         req.InfoHash,
 		CreatorPublicKey: req.CreatorPubKey,

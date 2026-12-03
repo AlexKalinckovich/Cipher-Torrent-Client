@@ -35,12 +35,12 @@ func NewAuthService(
 	}
 }
 
-func (s *AuthService) Register(ctx context.Context, email, password, nickname string) (modelAuth.AuthResponse, error) {
-	hash, err := s.hasher.Hash(password)
+func (s *AuthService) Register(ctx context.Context, req modelAuth.AuthRegisterRequest) (modelAuth.AuthResponse, error) {
+	hash, err := s.hasher.Hash(req.Password)
 	if err != nil {
 		return modelAuth.AuthResponse{}, crypto_errors.NewEncryptionError(err)
 	}
-	return s.createUserAndIssueTokens(ctx, email, hash, nickname)
+	return s.createUserAndIssueTokens(ctx, req.Email, hash, req.Nickname)
 }
 
 func (s *AuthService) createUserAndIssueTokens(ctx context.Context, email, hash, nickname string) (modelAuth.AuthResponse, error) {

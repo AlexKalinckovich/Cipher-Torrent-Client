@@ -11,7 +11,7 @@ import (
 
 type AuthServicePort interface {
 	Login(ctx context.Context, email, password string) (modelAuth.AuthResponse, error)
-	Register(ctx context.Context, email, password, nickname string) (modelAuth.AuthResponse, error)
+	Register(ctx context.Context, req modelAuth.AuthRegisterRequest) (modelAuth.AuthResponse, error)
 	Refresh(ctx context.Context, refreshToken string) (modelAuth.TokensResponse, error)
 }
 
@@ -54,7 +54,7 @@ func (h *AuthHandler) RegisterUser(c *gin.Context) {
 		common.Fail(c, err)
 		return
 	}
-	result, serviceErr := h.service.Register(c.Request.Context(), req.Email, req.Password, req.Nickname)
+	result, serviceErr := h.service.Register(c.Request.Context(), req)
 	common.Respond(c, http.StatusOK, result, serviceErr)
 }
 

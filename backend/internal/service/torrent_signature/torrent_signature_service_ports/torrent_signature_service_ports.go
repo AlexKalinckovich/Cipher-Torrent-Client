@@ -3,14 +3,10 @@ package torrent_signature_service_ports
 import (
 	"context"
 	"crypto/ed25519"
+
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
 )
-
-type SignTorrentServiceRequest struct {
-	InfoHash      []byte
-	CreatorPubKey []byte
-	UserID        int64
-}
 
 type SignatureServiceRequest struct {
 	InfoHash     []byte
@@ -31,11 +27,6 @@ type InjectionServiceRequest struct {
 	Timestamp int64
 }
 
-type GetSignedTorrentFileRequest struct {
-	InfoHash      []byte
-	CreatorPubKey []byte
-}
-
 type SignatureBuilder interface {
 	BuildPayloadAndSign(req SignatureServiceRequest) (*SignatureServiceResult, error)
 }
@@ -45,6 +36,6 @@ type MetaInfoSigner interface {
 }
 
 type TorrentSigningServicePort interface {
-	SignTorrent(ctx context.Context, req SignTorrentServiceRequest) (torrentModel.TorrentDTO, error)
-	GetSignedTorrentFile(ctx context.Context, req GetSignedTorrentFileRequest) ([]byte, error)
+	SignTorrent(ctx context.Context, req models.UserTorrentIdentity) (torrentModel.TorrentDTO, error)
+	GetSignedTorrentFile(ctx context.Context, req models.TorrentIdentity) ([]byte, error)
 }

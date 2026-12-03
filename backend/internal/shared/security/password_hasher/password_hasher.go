@@ -4,11 +4,6 @@ import (
 	"golang.org/x/crypto/bcrypt"
 )
 
-type PasswordHasherPort interface {
-	Hash(password string) (string, error)
-	Compare(hash string, password string) error
-}
-
 type BcryptHasher struct{}
 
 func NewBcryptHasher() *BcryptHasher {

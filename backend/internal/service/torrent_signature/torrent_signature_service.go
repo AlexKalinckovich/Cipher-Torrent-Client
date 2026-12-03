@@ -12,6 +12,7 @@ import (
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent_signature/torrent_signature_repository_ports"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent_signature/torrent_signature_service_ports"
 	userService "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/user"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/security"
 	storage_ports "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/storage/ports"
 	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
@@ -57,12 +58,8 @@ func NewService(
 	}
 }
 
-func (s *Service) SignTorrent(ctx context.Context, req torrent_signature_service_ports.SignTorrentServiceRequest) (torrentModel.TorrentDTO, error) {
-	storageIdentityReq := storage_ports.StorageIdentityRequest{
-		InfoHash:      req.InfoHash,
-		CreatorPubKey: req.CreatorPubKey,
-	}
-	fileBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, storageIdentityReq)
+func (s *Service) SignTorrent(ctx context.Context, req models.UserTorrentIdentity) (torrentModel.TorrentDTO, error) {
+	fileBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, req.TorrentIdentity)
 	if err != nil {
 		log.Println("Error downloading torrent file", err.Error())
 		return torrentModel.TorrentDTO{}, err
@@ -99,10 +96,12 @@ func (s *Service) parseTorrentBytes(fileBytes []byte) (map[string]interface{}, *
 }
 
 func (s *Service) ensureNotSigned(ctx context.Context, userID int64, infoHash []byte, torrentCreatorPubKey []byte) error {
-	req := torrent_signature_repository_ports.UserTorrentIdentityRepositoryRequest{
-		UserID:        userID,
-		InfoHash:      infoHash,
-		CreatorPubKey: torrentCreatorPubKey,
+	req := models.UserTorrentIdentity{
+		UserID: userID,
+		TorrentIdentity: models.TorrentIdentity{
+			InfoHash:      infoHash,
+			CreatorPubKey: torrentCreatorPubKey,
+		},
 	}
 	_, err := s.signatureRepo.GetByUserAndTorrentIdentity(ctx, req)
 	if err == nil {
@@ -231,23 +230,13 @@ func (s *Service) buildSignatureEntity(infoHash []byte, userID int64, sigResult 
 	}
 }
 
-func (s *Service) GetSignedTorrentFile(ctx context.Context, req torrent_signature_service_ports.GetSignedTorrentFileRequest) ([]byte, error) {
-	storageReq := storage_ports.StorageIdentityRequest{
-		InfoHash:      req.InfoHash,
-		CreatorPubKey: req.CreatorPubKey,
-	}
-
-	infoBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, storageReq)
+func (s *Service) GetSignedTorrentFile(ctx context.Context, req models.TorrentIdentity) ([]byte, error) {
+	infoBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 
-	identityReq := torrent_signature_repository_ports.TorrentIdentityRepositoryRequest{
-		InfoHash:      req.InfoHash,
-		CreatorPubKey: req.CreatorPubKey,
-	}
-
-	signatures, err := s.signatureRepo.GetSignaturesForInjection(ctx, identityReq)
+	signatures, err := s.signatureRepo.GetSignaturesForInjection(ctx, req)
 	if err != nil {
 		return nil, err
 	}
