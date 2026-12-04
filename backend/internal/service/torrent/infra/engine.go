@@ -114,7 +114,7 @@ func (e *AnacrolixEngine) monitorProgressEventDriven(t *torrent.Torrent, creator
 	}
 }
 
-func (e *AnacrolixEngine) emitProgress(t *torrent.Torrent, ih string, pubKeyBase64 string, channel string, state *progressState) {
+func (e *AnacrolixEngine) emitProgress(t *torrent.Torrent, ih, pubKeyBase64, channel string, state *progressState) {
 	completedBytes := t.BytesCompleted()
 	length := t.Length()
 	peers := t.PeerConns()
@@ -160,7 +160,7 @@ func (s *progressState) measureSpeeds(t *torrent.Torrent) (int64, int64) {
 	return downloadSpeed, uploadSpeed
 }
 
-func calculateProgress(completedBytes int64, length int64) float32 {
+func calculateProgress(completedBytes, length int64) float32 {
 	if length <= 0 {
 		return 0
 	}
