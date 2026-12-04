@@ -83,7 +83,7 @@
     flex: 1;
     filter: blur(5px);
     opacity: 0.6;
-    transition: all 0.3s;
+    transition: filter 0.3s, opacity 0.3s;
     user-select: none;
     cursor: pointer;
     overflow: hidden;
@@ -95,7 +95,7 @@
     flex: 1;
     filter: blur(0);
     opacity: 1;
-    transition: all 0.3s;
+    transition: filter 0.3s, opacity 0.3s;
     cursor: pointer;
     overflow: hidden;
     white-space: nowrap;
@@ -128,11 +128,29 @@
     font-size: 16px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.25s ease;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
 .storeButton:hover {
     border-color: #c084fc;
     box-shadow: 0 0 20px rgba(124, 58, 237, 0.4);
     transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .avatarRing {
+        animation: none;
+    }
+
+    .avatarImage {
+        animation: none;
+    }
+
+    .storeButton {
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .storeButton:hover {
+        transform: none;
+    }
 }
