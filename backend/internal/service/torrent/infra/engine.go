@@ -62,7 +62,7 @@ func (e *AnacrolixEngine) StartDownload(mi *metainfo.MetaInfo, pubKey []byte) (s
 		return "", err
 	}
 
-	log.Printf("[ENGINE] StartDownload: torrent added, infoHash=%s, announce=%d", t.InfoHash().HexString(), len(mi.UpvertedAnnounceList()))
+	log.Printf("[ENGINE] StartDownload: torrent_mapper added, infoHash=%s, announce=%d", t.InfoHash().HexString(), len(mi.UpvertedAnnounceList()))
 
 	go e.monitorProgressEventDriven(t, pubKey)
 
@@ -191,7 +191,7 @@ func (e *AnacrolixEngine) ResumeTorrent(mi *metainfo.MetaInfo, key []byte) error
 		log.Printf("[ENGINE] ❌ Resume: addTorrent failed: %v", err)
 		return err
 	}
-	log.Printf("[ENGINE] Resume: torrent added, infoHash=%s, announce=%d", t.InfoHash().HexString(), len(mi.UpvertedAnnounceList()))
+	log.Printf("[ENGINE] Resume: torrent_mapper added, infoHash=%s, announce=%d", t.InfoHash().HexString(), len(mi.UpvertedAnnounceList()))
 	go e.monitorProgressEventDriven(t, key)
 	_, err = e.activateTorrent(t)
 	return err

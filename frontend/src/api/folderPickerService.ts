@@ -1,6 +1,6 @@
 import { directoryOpen, supported } from 'browser-fs-access';
 
-const DB_NAME = 'cipher-torrent';
+const DB_NAME = 'cipher-torrent_mapper';
 const DB_VERSION = 1;
 const STORE_NAME = 'download-folders';
 

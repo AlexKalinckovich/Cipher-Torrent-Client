@@ -1,11 +1,13 @@
 package torrent_signature_handler
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/handlers/common"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent_signature/torrent_signature_service_ports"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/custom_errors/torrent_errors"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/decoders/base64_decoder"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/transport/decoders/hex_decoder"
@@ -13,6 +15,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+const torrentFileField = "torrent_file"
 
 type TorrentSignatureHandler struct {
 	service torrent_signature_service_ports.TorrentSigningServicePort
@@ -25,7 +29,27 @@ func NewTorrentSignatureHandler(service torrent_signature_service_ports.TorrentS
 func (h *TorrentSignatureHandler) RegisterRoutes(rg *gin.RouterGroup) {
 	torrents := rg.Group("/torrents")
 	torrents.POST("/sign", h.Sign)
-	torrents.GET("/download", h.GetSignedTorrent)
+	torrents.POST("/verify", h.Verify)
+	torrents.POST("/download", h.GetSignedTorrent)
+}
+
+func (h *TorrentSignatureHandler) Verify(c *gin.Context) {
+	file, _, err := c.Request.FormFile(torrentFileField)
+	if err != nil {
+		common.Fail(c, retranslateFileError(err))
+		return
+	}
+	defer file.Close()
+
+	report, err := h.service.VerifyTorrent(c.Request.Context(), file)
+	common.Respond(c, http.StatusOK, report, err)
+}
+
+func retranslateFileError(err error) error {
+	if errors.Is(err, http.ErrMissingFile) {
+		return torrent_errors.NewTorrentFileMissingError()
+	}
+	return err
 }
 
 func (h *TorrentSignatureHandler) Sign(c *gin.Context) {
@@ -70,7 +94,7 @@ func (h *TorrentSignatureHandler) GetSignedTorrent(c *gin.Context) {
 	}
 
 	c.Header("Content-Type", "application/x-bittorrent")
-	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.torrent"`, bindRes.Value.InfoHash))
+	c.Header("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.torrent_mapper"`, bindRes.Value.InfoHash))
 
 	c.Data(http.StatusOK, "application/x-bittorrent", fileBytes)
 }

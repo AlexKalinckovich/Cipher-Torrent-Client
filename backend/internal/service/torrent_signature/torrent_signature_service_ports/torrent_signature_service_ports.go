@@ -3,9 +3,10 @@ package torrent_signature_service_ports
 import (
 	"context"
 	"crypto/ed25519"
+	"mime/multipart"
 
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
+	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_model"
 )
 
 type SignatureServiceRequest struct {
@@ -31,11 +32,8 @@ type SignatureBuilder interface {
 	BuildPayloadAndSign(req SignatureServiceRequest) (*SignatureServiceResult, error)
 }
 
-type MetaInfoSigner interface {
-	InjectSignature(req InjectionServiceRequest) ([]byte, error)
-}
-
 type TorrentSigningServicePort interface {
 	SignTorrent(ctx context.Context, req models.UserTorrentIdentity) (torrentModel.TorrentDTO, error)
 	GetSignedTorrentFile(ctx context.Context, req models.TorrentIdentity) ([]byte, error)
+	VerifyTorrent(ctx context.Context, file multipart.File) (models.TorrentVerificationReport, error)
 }

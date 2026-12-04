@@ -5,6 +5,7 @@ import (
 	auth "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/auth/ports"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/user"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/custom_errors/auth_errors"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/security/bcrypt_hasher"
 	modelAuth "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/auth"
 	"time"
 
@@ -16,27 +17,24 @@ const RefreshTokenTTL = 7 * 24 * time.Hour
 
 type AuthService struct {
 	userDomain   auth.UserDomainPort
-	hasher       auth.PasswordHasherPort
 	tokenIssuer  auth.TokenIssuerPort
 	refreshStore auth.RefreshTokenStorePort
 }
 
 func NewAuthService(
 	userDomain auth.UserDomainPort,
-	hasher auth.PasswordHasherPort,
 	tokenIssuer auth.TokenIssuerPort,
 	refreshStore auth.RefreshTokenStorePort,
 ) *AuthService {
 	return &AuthService{
 		userDomain:   userDomain,
-		hasher:       hasher,
 		tokenIssuer:  tokenIssuer,
 		refreshStore: refreshStore,
 	}
 }
 
 func (s *AuthService) Register(ctx context.Context, req modelAuth.AuthRegisterRequest) (modelAuth.AuthResponse, error) {
-	hash, err := s.hasher.Hash(req.Password)
+	hash, err := bcrypt_hasher.Hash(req.Password)
 	if err != nil {
 		return modelAuth.AuthResponse{}, crypto_errors.NewEncryptionError(err)
 	}
@@ -48,7 +46,7 @@ func (s *AuthService) createUserAndIssueTokens(ctx context.Context, email, hash,
 		Email:        email,
 		PasswordHash: hash,
 		Nickname:     nickname,
-		Role:         "user",
+		Role:         "user_mapper",
 	}
 	userFull, err := s.userDomain.Create(ctx, params)
 	if err != nil {
@@ -74,7 +72,7 @@ func (s *AuthService) verifyCredentials(ctx context.Context, email, password str
 }
 
 func (s *AuthService) compareAndFetchUser(hash, password string, ctx context.Context, email string) (userModel.UserFull, error) {
-	err := s.hasher.Compare(hash, password)
+	err := bcrypt_hasher.Compare(hash, password)
 	if err != nil {
 		return userModel.UserFull{}, auth_errors.NewInvalidCredentialsError()
 	}

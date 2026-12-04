@@ -17,7 +17,7 @@ func (e *DuplicateUserTorrentError) Code() abstract_error_code.ErrorCode {
 }
 
 func (e *DuplicateUserTorrentError) Error() string {
-	return "user already has this torrent"
+	return "user_mapper already has this torrent_mapper"
 }
 
 func (e *DuplicateUserTorrentError) Handle() transport.HTTPResponse {

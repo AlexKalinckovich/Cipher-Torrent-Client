@@ -5,20 +5,19 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
-	torrentMapper "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/mapper/torrent/entity"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/mapper/torrent_mapper/torrent_entity_mapper"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/meta_data_extractor"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/repository_error_translator"
-	repository_ports "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/repository_ports"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/repository_ports"
 	generated "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent/generated"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
+	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_model"
 )
 
 type TorrentRepository struct {
 	database   *sql.DB
 	queries    *generated.Queries
 	translator repository_error_translator.TorrentErrorTranslator
-	extractor  *meta_data_extractor.MetadataExtractor
 }
 
 func NewTorrentRepository(database *sql.DB, queries *generated.Queries) *TorrentRepository {
@@ -26,7 +25,6 @@ func NewTorrentRepository(database *sql.DB, queries *generated.Queries) *Torrent
 		database:   database,
 		queries:    queries,
 		translator: repository_error_translator.TorrentTranslator,
-		extractor:  meta_data_extractor.NewMetadataExtractor(),
 	}
 }
 
@@ -65,7 +63,7 @@ func (r *TorrentRepository) GetTorrentByIdentity(ctx context.Context, req models
 	if translatedErr := r.translator.TranslateTorrentError(err); translatedErr != nil {
 		return torrentModel.TorrentEntity{}, translatedErr
 	}
-	return torrentMapper.ToEntity(res), nil
+	return torrent_entity_mapper.ToEntity(res), nil
 }
 
 func (r *TorrentRepository) GetUserTorrents(ctx context.Context, userID int64) ([]torrentModel.TorrentDTO, error) {
@@ -83,7 +81,7 @@ func (r *TorrentRepository) GetAllTorrents(ctx context.Context) ([]torrentModel.
 	}
 	dtos := make([]torrentModel.StoreTorrentDTO, 0, len(rows))
 	for _, row := range rows {
-		dtos = append(dtos, torrentMapper.ToStoreDTO(row))
+		dtos = append(dtos, torrent_entity_mapper.ToStoreDTO(row))
 	}
 	return dtos, nil
 }
@@ -101,8 +99,8 @@ func (r *TorrentRepository) aggregateRowsToDTOs(rows []generated.GetUserTorrents
 
 		dto, exists := groupedTorrents[key]
 		if !exists {
-			files, _ := r.extractor.Extract(row.InfoBytes)
-			newDTO := torrentMapper.ToDTO(row, files, []torrentModel.SignatureDTO{})
+			files, _ := meta_data_extractor.Extract(row.InfoBytes)
+			newDTO := torrent_entity_mapper.ToDTO(row, files, []torrentModel.SignatureDTO{})
 			dto = &newDTO
 			groupedTorrents[key] = dto
 			orderedKeys = append(orderedKeys, key)

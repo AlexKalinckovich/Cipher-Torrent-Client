@@ -92,5 +92,5 @@ func (r *MinioStorageRepository) DeleteTorrent(ctx context.Context, identity mod
 }
 
 func (r *MinioStorageRepository) buildObjectKey(infoHash []byte, creatorPubKey []byte) string {
-	return fmt.Sprintf("torrents/%s/%s.torrent", hex.EncodeToString(infoHash), hex.EncodeToString(creatorPubKey))
+	return fmt.Sprintf("torrents/%s/%s.torrent_mapper", hex.EncodeToString(infoHash), hex.EncodeToString(creatorPubKey))
 }

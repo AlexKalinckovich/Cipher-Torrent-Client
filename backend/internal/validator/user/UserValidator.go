@@ -11,8 +11,8 @@ var (
 	emailRegex    = regexp.MustCompile(`^([\w._]{2,10})@(\w+)\.([a-z]{2,4})$`)
 	nicknameRegex = regexp.MustCompile(`^[a-zA-Z0-9]{3,16}$`)
 	allowedRoles  = map[string]struct{}{
-		"user":  {},
-		"admin": {},
+		"user_mapper": {},
+		"admin":       {},
 	}
 )
 
@@ -73,7 +73,7 @@ func (v *UserValidator) checkNicknameField(agg *validation.AggregateError, nickn
 
 func (v *UserValidator) checkRoleField(agg *validation.AggregateError, role string) {
 	if _, ok := allowedRoles[role]; !ok {
-		agg.Add("role", role, "authorization node role assignment must be user or admin")
+		agg.Add("role", role, "authorization node role assignment must be user_mapper or admin")
 	}
 }
 

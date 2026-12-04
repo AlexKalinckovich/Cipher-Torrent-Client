@@ -1,6 +1,6 @@
 import React, { memo } from 'react';
 import { Button, Tooltip } from 'antd';
-import { DeleteOutlined, DownloadOutlined, UserOutlined } from '@ant-design/icons';
+import { CloudDownloadOutlined, DeleteOutlined, DownloadOutlined, UserOutlined } from '@ant-design/icons';
 import type { StoreTorrent } from '@/types/model/models.ts';
 import styles from './StoreCard.module.css';
 import {formatBytes} from "@/utils/bytesFormatter.ts";
@@ -10,7 +10,9 @@ interface StoreCardProps {
     isOwn: boolean;
     isLoading: boolean;
     isDeleting: boolean;
+    isDownloadingFile: boolean;
     onDownload: () => void;
+    onDownloadFile: () => void;
     onDelete: () => void;
 }
 
@@ -26,7 +28,9 @@ export const StoreCard: React.FC<StoreCardProps> = memo(function StoreCard({
     isOwn,
     isLoading,
     isDeleting,
+    isDownloadingFile,
     onDownload,
+    onDownloadFile,
     onDelete,
 }) {
     return (
@@ -82,6 +86,15 @@ export const StoreCard: React.FC<StoreCardProps> = memo(function StoreCard({
                     Download
                 </Button>
             )}
+
+            <Button
+                icon={<CloudDownloadOutlined />}
+                loading={isDownloadingFile}
+                block
+                onClick={onDownloadFile}
+            >
+                Download .torrent
+            </Button>
         </div>
     );
 });

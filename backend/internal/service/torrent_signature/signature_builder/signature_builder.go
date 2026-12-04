@@ -1,4 +1,4 @@
-package signing
+package signature_builder
 
 import (
 	"crypto/ed25519"
@@ -10,26 +10,12 @@ import (
 	"github.com/anacrolix/torrent/bencode"
 )
 
-type SignatureBuilder struct{}
-
-func NewSignatureBuilder() *SignatureBuilder {
-	return &SignatureBuilder{}
-}
-
-func (b *SignatureBuilder) BuildPayloadAndSign(req torrent_signature_service_ports.SignatureServiceRequest) (*torrent_signature_service_ports.SignatureServiceResult, error) {
-	announceHash, err := b.hashAnnounceList(req.AnnounceList)
+func BuildPayloadAndSign(req torrent_signature_service_ports.SignatureServiceRequest) (*torrent_signature_service_ports.SignatureServiceResult, error) {
+	timestamp := time.Now().Unix()
+	payload, err := BuildPayload(req.InfoHash, req.AnnounceList, timestamp)
 	if err != nil {
 		return nil, err
 	}
-
-	timestamp := time.Now().Unix()
-	timestampBytes := make([]byte, 8)
-	binary.BigEndian.PutUint64(timestampBytes, uint64(timestamp))
-
-	payload := make([]byte, 0, len(req.InfoHash)+len(announceHash)+len(timestampBytes))
-	payload = append(payload, req.InfoHash...)
-	payload = append(payload, announceHash...)
-	payload = append(payload, timestampBytes...)
 
 	payloadHash := sha256.Sum256(payload)
 	signature := ed25519.Sign(req.PrivateKey, payload)
@@ -41,7 +27,23 @@ func (b *SignatureBuilder) BuildPayloadAndSign(req torrent_signature_service_por
 	}, nil
 }
 
-func (b *SignatureBuilder) hashAnnounceList(announceList [][]string) ([]byte, error) {
+func BuildPayload(infoHash []byte, announceList [][]string, timestamp int64) ([]byte, error) {
+	announceHash, err := hashAnnounceList(announceList)
+	if err != nil {
+		return nil, err
+	}
+
+	timestampBytes := make([]byte, 8)
+	binary.BigEndian.PutUint64(timestampBytes, uint64(timestamp))
+
+	payload := make([]byte, 0, len(infoHash)+len(announceHash)+len(timestampBytes))
+	payload = append(payload, infoHash...)
+	payload = append(payload, announceHash...)
+	payload = append(payload, timestampBytes...)
+	return payload, nil
+}
+
+func hashAnnounceList(announceList [][]string) ([]byte, error) {
 	bencoded, err := bencode.Marshal(announceList)
 	if err != nil {
 		return nil, err

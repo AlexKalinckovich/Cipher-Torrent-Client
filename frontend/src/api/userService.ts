@@ -3,7 +3,7 @@ import type { UserFull } from '../types/model/models.ts';
 import type { AxiosResponse } from 'axios';
 
 export class UserService {
-    public static readonly responsibility = "Handle user-related network requests and data extraction";
+    public static readonly responsibility = "Handle user_mapper-related network requests and data extraction";
 
     public async getProfile(): Promise<UserFull> {
         const response: AxiosResponse<UserFull> = await api.get('/users/me');

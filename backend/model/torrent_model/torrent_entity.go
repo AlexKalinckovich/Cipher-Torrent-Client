@@ -1,4 +1,4 @@
-package torrent
+package torrent_model
 
 import (
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/custom_errors/abstract_error_code"

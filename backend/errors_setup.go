@@ -26,7 +26,7 @@ func createNotFoundHandler(code abstract_error_code.ErrorCode) transport.ErrorHa
 		return transport.NewHTTPResponse(http.StatusNotFound, common.ApiError{
 			Status:    http.StatusNotFound,
 			ErrorCode: string(code),
-			Message:   "the requested user does not exist",
+			Message:   "the requested user_mapper does not exist",
 		})
 	}
 }

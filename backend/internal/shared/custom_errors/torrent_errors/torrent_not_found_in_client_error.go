@@ -16,7 +16,7 @@ func NewTorrentNotFoundInClientError() *TorrentNotFoundInClientError {
 }
 
 func (e *TorrentNotFoundInClientError) Error() string {
-	return "torrent not found in client"
+	return "torrent_mapper not found in client"
 }
 
 func (e *TorrentNotFoundInClientError) Code() abstract_error_code.ErrorCode {
@@ -31,6 +31,6 @@ func buildTorrentNotFoundResponse() transport.HTTPResponse {
 	return transport.NewHTTPResponse(http.StatusBadRequest, common.ApiError{
 		Status:    http.StatusBadRequest,
 		ErrorCode: string(TorrentNotFoundInClientErrorCode),
-		Message:   "You cannot resume torrent that not added",
+		Message:   "You cannot resume torrent_mapper that not added",
 	})
 }

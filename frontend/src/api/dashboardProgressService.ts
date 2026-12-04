@@ -23,7 +23,7 @@ class DashboardProgressService {
         this.ws.onmessage = (event) => {
             try {
                 const data = JSON.parse(event.data);
-                if (data.event_type === 'torrent:progress' && data.progress) {
+                if (data.event_type === 'torrent_mapper:progress' && data.progress) {
                     this.subscribers.forEach((cb) => cb(data.progress));
                 }
             } catch (err) {

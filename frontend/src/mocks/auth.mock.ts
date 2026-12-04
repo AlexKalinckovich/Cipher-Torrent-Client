@@ -13,7 +13,7 @@ export class AuthMockHandlers {
         if (body.email === 'admin@cipher.com' && body.password === 'Cipher123!') {
             return this.createSuccessResponse();
         }
-        return this.createErrorResponse(401, 'Invalid credentials or user does not exist', 'AUTH_INVALID_CREDENTIALS');
+        return this.createErrorResponse(401, 'Invalid credentials or user_mapper does not exist', 'AUTH_INVALID_CREDENTIALS');
     }
 
     public handleRegister(config: AxiosRequestConfig): [number, AuthResponse | ApiError] {

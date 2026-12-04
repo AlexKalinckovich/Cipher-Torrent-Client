@@ -10,7 +10,7 @@ type EventType string
 
 const (
 	EventTypePacket   EventType = "packet"
-	EventTypeProgress EventType = "torrent:progress"
+	EventTypeProgress EventType = "torrent_mapper:progress"
 )
 
 type Direction string

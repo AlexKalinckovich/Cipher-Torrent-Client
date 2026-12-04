@@ -18,11 +18,11 @@ import (
 
 	"github.com/anacrolix/torrent/metainfo"
 
-	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/mapper/torrent/meta_info"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/mapper/torrent_mapper/meta_info_mapper"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/user"
 	torrentErrors "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/custom_errors/torrent_errors"
 	storage_ports "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/storage/ports"
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
+	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_model"
 )
 
 type Service struct {
@@ -30,7 +30,6 @@ type Service struct {
 	engine       service_ports.TorrentEngine
 	storage      storage_ports.TorrentStoragePort
 	userRepo     user.UserRepositoryPort
-	mapper       *meta_info.MetainfoMapper
 	statsTracker *stats.StatsTracker
 }
 
@@ -39,7 +38,6 @@ func NewService(
 	engine service_ports.TorrentEngine,
 	storage storage_ports.TorrentStoragePort,
 	userRepo user.UserRepositoryPort,
-	mapper *meta_info.MetainfoMapper,
 	statsTracker *stats.StatsTracker,
 ) *Service {
 	return &Service{
@@ -47,7 +45,6 @@ func NewService(
 		engine:       engine,
 		storage:      storage,
 		userRepo:     userRepo,
-		mapper:       mapper,
 		statsTracker: statsTracker,
 	}
 }
@@ -57,7 +54,7 @@ func (s *Service) Inspect(file multipart.File) (torrentModel.TorrentEntity, erro
 	if err != nil {
 		return torrentModel.TorrentEntity{}, err
 	}
-	return s.mapper.ToEntity(mi)
+	return meta_info_mapper.ToEntity(mi)
 }
 
 func (s *Service) Create(ctx context.Context, req models.CreateTorrentRequest) (torrentModel.TorrentDTO, error) {
@@ -71,7 +68,7 @@ func (s *Service) Create(ctx context.Context, req models.CreateTorrentRequest) (
 		return torrentModel.TorrentDTO{}, err
 	}
 
-	entity, err := s.mapper.ToEntity(mi)
+	entity, err := meta_info_mapper.ToEntity(mi)
 	if err != nil {
 		return torrentModel.TorrentDTO{}, err
 	}
@@ -107,7 +104,7 @@ func (s *Service) Create(ctx context.Context, req models.CreateTorrentRequest) (
 		req.UserID,
 	)
 
-	return s.mapper.ToDTOWithCreator(entity, pubKey, torrentModel.StatusIdle, 0.0), nil
+	return meta_info_mapper.ToDTOWithCreator(entity, pubKey, torrentModel.StatusIdle, 0.0), nil
 }
 
 func (s *Service) Add(ctx context.Context, req models.UserTorrentIdentity) error {
@@ -137,7 +134,7 @@ func (s *Service) Add(ctx context.Context, req models.UserTorrentIdentity) error
 		InfoHash:      req.InfoHash,
 		CreatorPubKey: currentPubKey,
 	}, fullFileBytes); err != nil {
-		return fmt.Errorf("upload torrent for user: %w", err)
+		return fmt.Errorf("upload torrent_mapper for user_mapper: %w", err)
 	}
 
 	if _, err := s.engine.StartDownload(mi, req.CreatorPubKey); err != nil {
@@ -185,13 +182,13 @@ func (s *Service) PauseTorrent(ctx context.Context, req models.UserTorrentIdenti
 func (s *Service) ResumeTorrent(ctx context.Context, req models.UserTorrentIdentity) error {
 	fullFileBytes, err := s.storage.DownloadBaseTorrent(ctx, req.TorrentIdentity)
 	if err != nil {
-		log.Printf("Error downloading torrent file from storage: %v", err)
+		log.Printf("Error downloading torrent_mapper file from storage: %v", err)
 		return err
 	}
 
 	mi, err := metainfo.Load(bytes.NewReader(fullFileBytes))
 	if err != nil {
-		log.Printf("Error parsing downloaded torrent file: %v", err)
+		log.Printf("Error parsing downloaded torrent_mapper file: %v", err)
 		return err
 	}
 

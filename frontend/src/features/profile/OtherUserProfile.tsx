@@ -26,8 +26,8 @@ export const OtherUserProfile: React.FC = () => {
                 setUser(fetchedUser);
                 setError(null);
             } catch (err) {
-                setError('Failed to load user profile');
-                console.error('Error fetching user profile:', err);
+                setError('Failed to load user_mapper profile');
+                console.error('Error fetching user_mapper profile:', err);
             } finally {
                 setIsLoading(false);
             }

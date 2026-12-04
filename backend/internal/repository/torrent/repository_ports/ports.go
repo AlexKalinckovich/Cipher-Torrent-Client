@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
+	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_model"
 )
 
 type CreateTorrentRepositoryRequest struct {

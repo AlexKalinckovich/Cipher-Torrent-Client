@@ -16,6 +16,8 @@ import (
 	"time"
 )
 
+const MinMasterKeyLen = 32
+
 type CryptoServicePort interface {
 	EncryptPrivateKey(privateKey []byte) ([]byte, error)
 	DecryptPrivateKey(ciphertext []byte) ([]byte, error)
@@ -31,7 +33,7 @@ func NewCryptoService(masterKeyHex string) (*CryptoService, error) {
 		return nil, &crypto_errors.MasterKeyError{}
 	}
 
-	if len(key) != 32 {
+	if len(key) != MinMasterKeyLen {
 		return nil, &crypto_errors.MasterKeyError{}
 	}
 

@@ -1,4 +1,4 @@
-package user
+package user_mapper
 
 import (
 	"encoding/base64"
@@ -7,15 +7,9 @@ import (
 	userModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/user"
 )
 
-type UserDTOMapper struct{}
-
-func NewUserDTOMapper() *UserDTOMapper {
-	return &UserDTOMapper{}
-}
-
-func (m *UserDTOMapper) ToUserFullDTO(u db.User, s db.UserStat) userModel.UserFull {
-	base := m.toUserDTO(u)
-	stats := m.toUserStatsDTO(s)
+func ToUserFullDTO(u db.User, s db.UserStat) userModel.UserFull {
+	base := toUserDTO(u)
+	stats := toUserStatsDTO(s)
 	return userModel.UserFull{
 		User:  base,
 		Role:  string(u.Role),
@@ -23,19 +17,19 @@ func (m *UserDTOMapper) ToUserFullDTO(u db.User, s db.UserStat) userModel.UserFu
 	}
 }
 
-func (m *UserDTOMapper) toUserDTO(src db.User) userModel.User {
+func toUserDTO(src db.User) userModel.User {
 	encodedToStringPublicKey := base64.RawURLEncoding.EncodeToString(src.PublicKey)
 	return userModel.User{
-		Id:        src.ID,
-		Email:     src.Email,
-		PublicKey: encodedToStringPublicKey,
-		Nickname:  src.Nickname,
+		Id:         src.ID,
+		Email:      src.Email,
+		PublicKey:  encodedToStringPublicKey,
+		Nickname:   src.Nickname,
 		AvatarPath: src.AvatarPath.String,
-		CreatedAt: src.CreatedAt,
+		CreatedAt:  src.CreatedAt,
 	}
 }
 
-func (m *UserDTOMapper) toUserStatsDTO(src db.UserStat) userModel.UserStats {
+func toUserStatsDTO(src db.UserStat) userModel.UserStats {
 	return userModel.UserStats{
 		TotalUploadedBytes:   src.TotalUploadedBytes,
 		TotalDownloadedBytes: src.TotalDownloadedBytes,
