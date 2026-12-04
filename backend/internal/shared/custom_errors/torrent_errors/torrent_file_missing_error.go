@@ -15,7 +15,7 @@ func NewTorrentFileMissingError() *TorrentFileMissingError {
 }
 
 func (e *TorrentFileMissingError) Error() string {
-	return "torrent file is missing in the request"
+	return "torrent_mapper file is missing in the request"
 }
 
 func (e *TorrentFileMissingError) Code() abstract_error_code.ErrorCode {

@@ -7,6 +7,7 @@ import (
 	repositoryErrors "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent_signature/torrent_signature_repository_errors"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent_signature/torrent_signature_repository_ports"
 	generated "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent/generated"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	torrentSignatureModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_signature"
 	"github.com/go-sql-driver/mysql"
 )
@@ -68,7 +69,7 @@ func (r *TorrentSignatureRepository) CreateInTransaction(
 	return sqlTx.Commit()
 }
 
-func (r *TorrentSignatureRepository) GetSignaturesForInjection(ctx context.Context, req torrent_signature_repository_ports.TorrentIdentityRepositoryRequest) ([]torrent_signature_repository_ports.SignatureInjectionDTO, error) {
+func (r *TorrentSignatureRepository) GetSignaturesForInjection(ctx context.Context, req models.TorrentIdentity) ([]torrent_signature_repository_ports.SignatureInjectionDTO, error) {
 	params := r.mapIdentityParams(req)
 
 	rows, err := r.queries.GetSignaturesWithSignerKey(ctx, params)
@@ -87,19 +88,19 @@ func (r *TorrentSignatureRepository) GetSignaturesForInjection(ctx context.Conte
 	return dtos, nil
 }
 
-func (r *TorrentSignatureRepository) GetByTorrentIdentity(ctx context.Context, req torrent_signature_repository_ports.TorrentIdentityRepositoryRequest) ([]torrentSignatureModel.TorrentSignatureEntity, error) {
+func (r *TorrentSignatureRepository) GetByTorrentIdentity(ctx context.Context, req models.TorrentIdentity) ([]torrentSignatureModel.TorrentSignatureEntity, error) {
 	params := r.mapIdentityParams(req)
 	rows, err := r.queries.GetSignaturesWithSignerKey(ctx, params)
 	return r.mapRowsToEntities(rows), err
 }
 
-func (r *TorrentSignatureRepository) GetByUserAndTorrentIdentity(ctx context.Context, req torrent_signature_repository_ports.UserTorrentIdentityRepositoryRequest) (*torrentSignatureModel.TorrentSignatureEntity, error) {
+func (r *TorrentSignatureRepository) GetByUserAndTorrentIdentity(ctx context.Context, req models.UserTorrentIdentity) (*torrentSignatureModel.TorrentSignatureEntity, error) {
 	params := r.mapUserAndIdentityParams(req)
 	row, err := r.queries.GetSignatureMapByTorrentAndSigner(ctx, params)
 	return r.mapRowToEntityPtrFromMap(row), err
 }
 
-func (r *TorrentSignatureRepository) DeleteByTorrentIdentity(ctx context.Context, req torrent_signature_repository_ports.TorrentIdentityRepositoryRequest) error {
+func (r *TorrentSignatureRepository) DeleteByTorrentIdentity(ctx context.Context, req models.TorrentIdentity) error {
 	params := r.mapIdentityParamsToDeleteParams(req)
 	_, err := r.queries.DeleteSignatureMapByTorrent(ctx, params)
 	return err
@@ -124,21 +125,21 @@ func (r *TorrentSignatureRepository) mapToCreateSignatureMapParams(req torrent_s
 	}
 }
 
-func (r *TorrentSignatureRepository) mapIdentityParamsToDeleteParams(req torrent_signature_repository_ports.TorrentIdentityRepositoryRequest) generated.DeleteSignatureMapByTorrentParams {
+func (r *TorrentSignatureRepository) mapIdentityParamsToDeleteParams(req models.TorrentIdentity) generated.DeleteSignatureMapByTorrentParams {
 	return generated.DeleteSignatureMapByTorrentParams{
 		TorrentInfoHash:  req.InfoHash,
 		CreatorPublicKey: req.CreatorPubKey,
 	}
 }
 
-func (r *TorrentSignatureRepository) mapIdentityParams(req torrent_signature_repository_ports.TorrentIdentityRepositoryRequest) generated.GetSignaturesWithSignerKeyParams {
+func (r *TorrentSignatureRepository) mapIdentityParams(req models.TorrentIdentity) generated.GetSignaturesWithSignerKeyParams {
 	return generated.GetSignaturesWithSignerKeyParams{
 		TorrentInfoHash:  req.InfoHash,
 		CreatorPublicKey: req.CreatorPubKey,
 	}
 }
 
-func (r *TorrentSignatureRepository) mapUserAndIdentityParams(req torrent_signature_repository_ports.UserTorrentIdentityRepositoryRequest) generated.GetSignatureMapByTorrentAndSignerParams {
+func (r *TorrentSignatureRepository) mapUserAndIdentityParams(req models.UserTorrentIdentity) generated.GetSignatureMapByTorrentAndSignerParams {
 	return generated.GetSignatureMapByTorrentAndSignerParams{
 		TorrentInfoHash:  req.InfoHash,
 		CreatorPublicKey: req.CreatorPubKey,

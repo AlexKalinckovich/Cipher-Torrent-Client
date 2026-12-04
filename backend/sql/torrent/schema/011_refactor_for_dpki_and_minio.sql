@@ -1,15 +1,27 @@
 -- +goose Up
 
--- 1. Drop the dependent view first to avoid locking issues
 DROP VIEW IF EXISTS v_torrent_with_signatures;
 
--- ============================================
--- PHASE 1: Update parent table (torrents) FIRST
--- ============================================
+-- Step 1: drop child FKs that reference torrents(info_hash)
+ALTER TABLE user_torrents
+DROP FOREIGN KEY fk_ut_torrent,
+    DROP FOREIGN KEY fk_ut_user,
+    DROP PRIMARY KEY;
+
+ALTER TABLE torrent_signature_map
+DROP FOREIGN KEY fk_tsm_torrent,
+    DROP FOREIGN KEY fk_tsm_sig,
+    DROP FOREIGN KEY fk_tsm_signer,
+    DROP PRIMARY KEY,
+DROP INDEX idx_torrent_signer,
+DROP INDEX idx_signer;
+
+-- Step 2: add creator columns to torrents
 ALTER TABLE torrents
     ADD COLUMN creator_public_key BINARY(32) NOT NULL DEFAULT 0x0000000000000000000000000000000000000000000000000000000000000000 AFTER info_hash,
     ADD COLUMN creator_user_id BIGINT NOT NULL DEFAULT 1 AFTER creator_public_key;
 
+-- Step 3: change torrents PK
 ALTER TABLE torrents
 DROP PRIMARY KEY,
     ADD PRIMARY KEY (info_hash, creator_public_key);
@@ -22,15 +34,7 @@ ALTER TABLE torrents
         FOREIGN KEY (creator_user_id) REFERENCES users(id)
             ON DELETE CASCADE;
 
--- ============================================
--- PHASE 2: Update Child Tables
--- ============================================
-
-ALTER TABLE user_torrents
-DROP FOREIGN KEY fk_ut_torrent,
-    DROP FOREIGN KEY fk_ut_user,
-    DROP PRIMARY KEY;
-
+-- Step 4: rebuild user_torrents
 ALTER TABLE user_torrents
     ADD COLUMN creator_public_key BINARY(32) NOT NULL DEFAULT 0x0000000000000000000000000000000000000000000000000000000000000000 AFTER torrent_info_hash;
 
@@ -48,14 +52,7 @@ ALTER TABLE user_torrents
             REFERENCES torrents(info_hash, creator_public_key)
             ON DELETE CASCADE;
 
-ALTER TABLE torrent_signature_map
-DROP FOREIGN KEY fk_tsm_torrent,
-    DROP FOREIGN KEY fk_tsm_sig,
-    DROP FOREIGN KEY fk_tsm_signer,
-    DROP PRIMARY KEY,
-DROP INDEX idx_torrent_signer,
-DROP INDEX idx_signer;
-
+-- Step 5: rebuild torrent_signature_map
 ALTER TABLE torrent_signature_map
     ADD COLUMN creator_public_key BINARY(32) NOT NULL DEFAULT 0x0000000000000000000000000000000000000000000000000000000000000000 AFTER torrent_info_hash;
 
@@ -84,17 +81,13 @@ ALTER TABLE torrent_signature_map
         FOREIGN KEY (signer_id) REFERENCES users(id)
             ON DELETE CASCADE;
 
--- ============================================
--- PHASE 3: Cleanup Defaults
--- ============================================
+-- Step 6: drop defaults
 ALTER TABLE torrents ALTER COLUMN creator_public_key DROP DEFAULT;
 ALTER TABLE torrents ALTER COLUMN creator_user_id DROP DEFAULT;
 ALTER TABLE user_torrents ALTER COLUMN creator_public_key DROP DEFAULT;
 ALTER TABLE torrent_signature_map ALTER COLUMN creator_public_key DROP DEFAULT;
 
--- ============================================
--- PHASE 4: Recreate View
--- ============================================
+-- Step 7: recreate view
 CREATE VIEW v_torrent_with_signatures AS
 SELECT
     t.info_hash,
@@ -125,18 +118,59 @@ FROM torrents t
 
 DROP VIEW IF EXISTS v_torrent_with_signatures;
 
+-- Step 1: drop child FKs (that reference the new composite PK)
 ALTER TABLE torrent_signature_map
 DROP FOREIGN KEY fk_tsm_torrent,
     DROP FOREIGN KEY fk_tsm_sig,
     DROP FOREIGN KEY fk_tsm_signer,
     DROP PRIMARY KEY,
 DROP INDEX idx_torrent_signer,
-DROP INDEX idx_signer,
+DROP INDEX idx_signer;
+
+ALTER TABLE user_torrents
+DROP FOREIGN KEY fk_ut_torrent,
+    DROP FOREIGN KEY fk_ut_user,
+    DROP PRIMARY KEY;
+
+-- Step 2: revert torrents PK (now safe — no child FK references it)
+ALTER TABLE torrents
+DROP FOREIGN KEY fk_torrent_creator,
+DROP INDEX idx_creator_user,
+DROP PRIMARY KEY;
+
+ALTER TABLE torrents
+    ADD PRIMARY KEY (info_hash);
+
+ALTER TABLE torrents
+DROP COLUMN creator_user_id,
+    DROP COLUMN creator_public_key;
+
+-- Step 3: restore user_torrents (old form)
+ALTER TABLE user_torrents
+DROP COLUMN creator_public_key;
+
+ALTER TABLE user_torrents
+    ADD PRIMARY KEY (user_id, torrent_info_hash);
+
+ALTER TABLE user_torrents
+    ADD CONSTRAINT fk_ut_user
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+
+ALTER TABLE user_torrents
+    ADD CONSTRAINT fk_ut_torrent
+        FOREIGN KEY (torrent_info_hash) REFERENCES torrents(info_hash) ON DELETE CASCADE;
+
+-- Step 4: restore torrent_signature_map (old form)
+ALTER TABLE torrent_signature_map
 DROP COLUMN creator_public_key;
 
 ALTER TABLE torrent_signature_map
-    ADD PRIMARY KEY (torrent_info_hash, signature_id),
-    ADD INDEX idx_torrent_signer (torrent_info_hash, signer_id),
+    ADD PRIMARY KEY (torrent_info_hash, signature_id);
+
+ALTER TABLE torrent_signature_map
+    ADD INDEX idx_torrent_signer (torrent_info_hash, signer_id);
+
+ALTER TABLE torrent_signature_map
     ADD INDEX idx_signer (signer_id);
 
 ALTER TABLE torrent_signature_map
@@ -151,33 +185,7 @@ ALTER TABLE torrent_signature_map
     ADD CONSTRAINT fk_tsm_signer
         FOREIGN KEY (signer_id) REFERENCES users(id) ON DELETE CASCADE;
 
-ALTER TABLE user_torrents
-DROP FOREIGN KEY fk_ut_torrent,
-    DROP FOREIGN KEY fk_ut_user,
-    DROP PRIMARY KEY,
-    DROP COLUMN creator_public_key;
-
-ALTER TABLE user_torrents
-    ADD PRIMARY KEY (user_id, torrent_info_hash);
-
-ALTER TABLE user_torrents
-    ADD CONSTRAINT fk_ut_user
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-
-ALTER TABLE user_torrents
-    ADD CONSTRAINT fk_ut_torrent
-        FOREIGN KEY (torrent_info_hash) REFERENCES torrents(info_hash) ON DELETE CASCADE;
-
-ALTER TABLE torrents
-    DROP FOREIGN KEY fk_torrent_creator,
-    DROP INDEX idx_creator_user,
-    DROP PRIMARY KEY,
-        DROP COLUMN creator_user_id,
-        DROP COLUMN creator_public_key;
-
-ALTER TABLE torrents
-    ADD PRIMARY KEY (info_hash);
-
+-- Step 5: restore old view
 CREATE VIEW v_torrent_with_signatures AS
 SELECT
     t.info_hash,

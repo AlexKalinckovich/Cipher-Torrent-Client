@@ -1,11 +1,11 @@
-package entity
+package torrent_entity_mapper
 
 import (
 	"encoding/base64"
 	"encoding/hex"
 
 	generated "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent/generated"
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
+	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_model"
 )
 
 func ToEntity(row generated.Torrent) torrentModel.TorrentEntity {

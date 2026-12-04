@@ -7,17 +7,24 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"io"
+	"log"
+	"mime/multipart"
+	"time"
+
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/meta_data_extractor"
 	repositoryErrors "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent_signature/torrent_signature_repository_errors"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent_signature/torrent_signature_repository_ports"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent_signature/meta_info_signer"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent_signature/signature_builder"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent_signature/torrent_signature_service_ports"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/torrent_signature/torrent_verifier"
 	userService "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/user"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/security"
 	storage_ports "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/storage/ports"
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
+	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_model"
 	torrentSignatureModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_signature"
-	"log"
-	"time"
 
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
@@ -29,175 +36,98 @@ type decryptedKeys struct {
 }
 
 type Service struct {
-	userRepo         userService.UserRepositoryPort
-	signatureRepo    torrent_signature_repository_ports.TorrentSignatureRepositoryPort
-	cryptoService    security.CryptoServicePort
-	signatureBuilder torrent_signature_service_ports.SignatureBuilder
-	metaInfoSigner   torrent_signature_service_ports.MetaInfoSigner
-	minioRepo        storage_ports.TorrentStoragePort
-	extractor        *meta_data_extractor.MetadataExtractor
+	userRepo      userService.UserRepositoryPort
+	signatureRepo torrent_signature_repository_ports.TorrentSignatureRepositoryPort
+	cryptoService security.CryptoServicePort
+	minioRepo     storage_ports.TorrentStoragePort
 }
 
 func NewService(
 	userRepo userService.UserRepositoryPort,
 	signatureRepo torrent_signature_repository_ports.TorrentSignatureRepositoryPort,
 	cryptoService security.CryptoServicePort,
-	signatureBuilder torrent_signature_service_ports.SignatureBuilder,
 	minioRepo storage_ports.TorrentStoragePort,
-	metaInfoSigner torrent_signature_service_ports.MetaInfoSigner,
 ) *Service {
 	return &Service{
-		userRepo:         userRepo,
-		signatureRepo:    signatureRepo,
-		cryptoService:    cryptoService,
-		signatureBuilder: signatureBuilder,
-		metaInfoSigner:   metaInfoSigner,
-		minioRepo:        minioRepo,
-		extractor:        meta_data_extractor.NewMetadataExtractor(),
+		userRepo:      userRepo,
+		signatureRepo: signatureRepo,
+		cryptoService: cryptoService,
+		minioRepo:     minioRepo,
 	}
 }
 
-func (s *Service) SignTorrent(ctx context.Context, req torrent_signature_service_ports.SignTorrentServiceRequest) (torrentModel.TorrentDTO, error) {
-	storageIdentityReq := storage_ports.StorageIdentityRequest{
-		InfoHash:      req.InfoHash,
-		CreatorPubKey: req.CreatorPubKey,
-	}
-	fileBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, storageIdentityReq)
+func (s *Service) SignTorrent(ctx context.Context, req models.UserTorrentIdentity) (torrentModel.TorrentDTO, error) {
+	fileBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, req.TorrentIdentity)
 	if err != nil {
-		log.Println("Error downloading torrent file", err.Error())
+		log.Println("Error downloading torrent_mapper file", err)
 		return torrentModel.TorrentDTO{}, err
 	}
 
-	return s.processSigning(ctx, fileBytes, req.UserID, req.InfoHash, req.CreatorPubKey)
-}
-
-func (s *Service) processSigning(ctx context.Context, fileBytes []byte, userID int64, infoHash []byte, torrentCreatorPubKey []byte) (torrentModel.TorrentDTO, error) {
-	rootDict, mi, err := s.parseTorrentBytes(fileBytes)
-	if err != nil {
-		return torrentModel.TorrentDTO{}, err
-	}
-
-	keys, err := s.getDecryptedKeyPair(ctx, userID)
-	if err != nil {
-		return torrentModel.TorrentDTO{}, err
-	}
-
-	if err := s.ensureNotSigned(ctx, userID, infoHash, torrentCreatorPubKey); err != nil {
-		return torrentModel.TorrentDTO{}, err
-	}
-
-	return s.buildSignInjectAndSave(ctx, rootDict, mi, infoHash, userID, keys, torrentCreatorPubKey)
-}
-
-func (s *Service) parseTorrentBytes(fileBytes []byte) (map[string]interface{}, *metainfo.MetaInfo, error) {
 	var rootDict map[string]interface{}
 	if err := bencode.Unmarshal(fileBytes, &rootDict); err != nil {
-		return nil, nil, err
+		return torrentModel.TorrentDTO{}, err
 	}
+
 	mi, err := metainfo.Load(bytes.NewReader(fileBytes))
-	return rootDict, mi, err
-}
-
-func (s *Service) ensureNotSigned(ctx context.Context, userID int64, infoHash []byte, torrentCreatorPubKey []byte) error {
-	req := torrent_signature_repository_ports.UserTorrentIdentityRepositoryRequest{
-		UserID:        userID,
-		InfoHash:      infoHash,
-		CreatorPubKey: torrentCreatorPubKey,
-	}
-	_, err := s.signatureRepo.GetByUserAndTorrentIdentity(ctx, req)
-	if err == nil {
-		return repositoryErrors.NewDuplicateSignatureError()
-	}
-	return s.translateNotFoundError(err)
-}
-
-func (s *Service) translateNotFoundError(err error) error {
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil
-	}
-	return err
-}
-
-func (s *Service) buildSignInjectAndSave(ctx context.Context, rootDict map[string]interface{}, mi *metainfo.MetaInfo, infoHash []byte, userID int64, keys *decryptedKeys, torrentCreatorPubKey []byte) (torrentModel.TorrentDTO, error) {
-	return s.signInjectAndPersist(ctx, rootDict, mi, infoHash, userID, keys, torrentCreatorPubKey)
-}
-
-func (s *Service) getDecryptedKeyPair(ctx context.Context, userID int64) (*decryptedKeys, error) {
-	userEntity, err := s.userRepo.GetByID(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	return s.decryptAndExtractKeys(userEntity.PrivateKeyEnc)
-}
-
-func (s *Service) decryptAndExtractKeys(ciphertext []byte) (*decryptedKeys, error) {
-	privKeyBytes, err := s.cryptoService.DecryptPrivateKey(ciphertext)
-	if err != nil {
-		return nil, err
-	}
-	privKey := ed25519.PrivateKey(privKeyBytes)
-	pubKey := privKey.Public().(ed25519.PublicKey)
-	return &decryptedKeys{PrivateKey: privKey, PublicKey: pubKey}, nil
-}
-
-func (s *Service) signInjectAndPersist(ctx context.Context, rootDict map[string]interface{}, mi *metainfo.MetaInfo, infoHash []byte, userID int64, keys *decryptedKeys, torrentCreatorPubKey []byte) (torrentModel.TorrentDTO, error) {
-	sigResult, err := s.buildSignature(mi, infoHash, keys)
 	if err != nil {
 		return torrentModel.TorrentDTO{}, err
 	}
-	return s.injectAndPersist(ctx, rootDict, infoHash, userID, keys, torrentCreatorPubKey, sigResult)
-}
 
-func (s *Service) buildSignature(mi *metainfo.MetaInfo, infoHash []byte, keys *decryptedKeys) (*torrent_signature_service_ports.SignatureServiceResult, error) {
-	req := torrent_signature_service_ports.SignatureServiceRequest{
-		InfoHash:     infoHash,
+	if err := s.ensureNotSigned(ctx, req.UserID, req.InfoHash, req.CreatorPubKey); err != nil {
+		return torrentModel.TorrentDTO{}, err
+	}
+
+	keys, err := s.getDecryptedKeyPair(ctx, req.UserID)
+	if err != nil {
+		return torrentModel.TorrentDTO{}, err
+	}
+
+	sigResult, err := signature_builder.BuildPayloadAndSign(torrent_signature_service_ports.SignatureServiceRequest{
+		InfoHash:     req.InfoHash,
 		AnnounceList: mi.AnnounceList,
 		PrivateKey:   keys.PrivateKey,
-	}
-	return s.signatureBuilder.BuildPayloadAndSign(req)
-}
-
-func (s *Service) injectAndPersist(ctx context.Context, rootDict map[string]interface{}, infoHash []byte, userID int64, keys *decryptedKeys, torrentCreatorPubKey []byte, sigResult *torrent_signature_service_ports.SignatureServiceResult) (torrentModel.TorrentDTO, error) {
-	signedBytes, err := s.injectSignature(rootDict, keys, sigResult)
+	})
 	if err != nil {
 		return torrentModel.TorrentDTO{}, err
 	}
-	return s.persistAndBuildDTO(ctx, signedBytes, infoHash, userID, torrentCreatorPubKey, sigResult)
-}
 
-func (s *Service) injectSignature(rootDict map[string]interface{}, keys *decryptedKeys, sigResult *torrent_signature_service_ports.SignatureServiceResult) ([]byte, error) {
-	req := torrent_signature_service_ports.InjectionServiceRequest{
+	signedBytes, err := meta_info_signer.InjectSignature(torrent_signature_service_ports.InjectionServiceRequest{
 		RootDict:  rootDict,
 		PubKey:    keys.PublicKey,
 		Signature: sigResult.Signature,
 		Timestamp: sigResult.Timestamp,
-	}
-	return s.metaInfoSigner.InjectSignature(req)
-}
-
-func (s *Service) persistAndBuildDTO(ctx context.Context, signedBytes []byte, infoHash []byte, userID int64, torrentCreatorPubKey []byte, sigResult *torrent_signature_service_ports.SignatureServiceResult) (torrentModel.TorrentDTO, error) {
-	if err := s.persistSignature(ctx, infoHash, userID, torrentCreatorPubKey, sigResult); err != nil {
+	})
+	if err != nil {
 		return torrentModel.TorrentDTO{}, err
 	}
 
-	return s.buildDTO(signedBytes, infoHash)
-}
+	sigEntity := torrentSignatureModel.TorrentSignatureEntity{
+		TorrentHash:   req.InfoHash,
+		UserID:        req.UserID,
+		SignatureBlob: sigResult.Signature,
+		PayloadHash:   sigResult.PayloadHash,
+		CreatedAt:     time.Now(),
+	}
+	mapReq := torrent_signature_repository_ports.CreateSignatureMapRequest{
+		TorrentHash:   req.InfoHash,
+		CreatorPubKey: req.CreatorPubKey,
+		SignerID:      req.UserID,
+		SignatureID:   sigEntity.ID,
+		TrustLevel:    1,
+	}
+	if err := s.signatureRepo.CreateInTransaction(ctx, sigEntity, mapReq); err != nil {
+		return torrentModel.TorrentDTO{}, err
+	}
 
-func (s *Service) buildDTO(signedBytes []byte, originalInfoHash []byte) (torrentModel.TorrentDTO, error) {
-
-	files, signatures := s.extractor.Extract(signedBytes)
+	files, signatures := meta_data_extractor.Extract(signedBytes)
 
 	var info metainfo.Info
 	if err := bencode.Unmarshal(signedBytes, &info); err != nil {
 		return torrentModel.TorrentDTO{}, err
 	}
 
-	return s.mapToDTO(&info, originalInfoHash, files, signatures), nil
-}
-
-func (s *Service) mapToDTO(info *metainfo.Info, originalInfoHash []byte, files []torrentModel.FileDTO, signatures []torrentModel.SignatureDTO) torrentModel.TorrentDTO {
 	return torrentModel.TorrentDTO{
-		InfoHash:   hex.EncodeToString(originalInfoHash),
+		InfoHash:   hex.EncodeToString(req.InfoHash),
 		Name:       info.BestName(),
 		SizeBytes:  info.TotalLength(),
 		Status:     torrentModel.StatusIdle,
@@ -205,89 +135,77 @@ func (s *Service) mapToDTO(info *metainfo.Info, originalInfoHash []byte, files [
 		AddedAt:    time.Now(),
 		Files:      files,
 		Signatures: signatures,
-	}
-}
-func (s *Service) persistSignature(ctx context.Context, infoHash []byte, userID int64, torrentCreatorPubKey []byte, sigResult *torrent_signature_service_ports.SignatureServiceResult) error {
-	sigEntity := s.buildSignatureEntity(infoHash, userID, sigResult)
-
-	mapReq := torrent_signature_repository_ports.CreateSignatureMapRequest{
-		TorrentHash:   infoHash,
-		CreatorPubKey: torrentCreatorPubKey,
-		SignerID:      userID,
-		SignatureID:   sigEntity.ID,
-		TrustLevel:    1,
-	}
-
-	return s.signatureRepo.CreateInTransaction(ctx, sigEntity, mapReq)
+	}, nil
 }
 
-func (s *Service) buildSignatureEntity(infoHash []byte, userID int64, sigResult *torrent_signature_service_ports.SignatureServiceResult) torrentSignatureModel.TorrentSignatureEntity {
-	return torrentSignatureModel.TorrentSignatureEntity{
-		TorrentHash:   infoHash,
-		UserID:        userID,
-		SignatureBlob: sigResult.Signature,
-		PayloadHash:   sigResult.PayloadHash,
-		CreatedAt:     time.Now(),
+func (s *Service) ensureNotSigned(ctx context.Context, userID int64, infoHash []byte, torrentCreatorPubKey []byte) error {
+	_, err := s.signatureRepo.GetByUserAndTorrentIdentity(ctx, models.UserTorrentIdentity{
+		UserID: userID,
+		TorrentIdentity: models.TorrentIdentity{
+			InfoHash:      infoHash,
+			CreatorPubKey: torrentCreatorPubKey,
+		},
+	})
+	if err == nil {
+		return repositoryErrors.NewDuplicateSignatureError()
 	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	return err
 }
 
-func (s *Service) GetSignedTorrentFile(ctx context.Context, req torrent_signature_service_ports.GetSignedTorrentFileRequest) ([]byte, error) {
-	storageReq := storage_ports.StorageIdentityRequest{
-		InfoHash:      req.InfoHash,
-		CreatorPubKey: req.CreatorPubKey,
+func (s *Service) getDecryptedKeyPair(ctx context.Context, userID int64) (decryptedKeys, error) {
+	userEntity, err := s.userRepo.GetByID(ctx, userID)
+	if err != nil {
+		return decryptedKeys{}, err
 	}
 
-	infoBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, storageReq)
+	privKeyBytes, err := s.cryptoService.DecryptPrivateKey(userEntity.PrivateKeyEnc)
+	if err != nil {
+		return decryptedKeys{}, err
+	}
+
+	privKey := ed25519.PrivateKey(privKeyBytes)
+	return decryptedKeys{
+		PrivateKey: privKey,
+		PublicKey:  privKey.Public().(ed25519.PublicKey),
+	}, nil
+}
+
+func (s *Service) GetSignedTorrentFile(ctx context.Context, req models.TorrentIdentity) ([]byte, error) {
+	infoBytes, err := s.minioRepo.DownloadBaseTorrent(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 
-	identityReq := torrent_signature_repository_ports.TorrentIdentityRepositoryRequest{
-		InfoHash:      req.InfoHash,
-		CreatorPubKey: req.CreatorPubKey,
-	}
-
-	signatures, err := s.signatureRepo.GetSignaturesForInjection(ctx, identityReq)
+	sigs, err := s.signatureRepo.GetSignaturesForInjection(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 
-	signedInfoBytes, err := s.injectAllSignatures(infoBytes, signatures)
-	if err != nil {
-		return nil, err
-	}
-
-	return s.wrapInTorrentFile(signedInfoBytes)
-}
-
-func (s *Service) injectAllSignatures(infoBytes []byte, sigs []torrent_signature_repository_ports.SignatureInjectionDTO) ([]byte, error) {
 	var rootDict map[string]interface{}
 	if err := bencode.Unmarshal(infoBytes, &rootDict); err != nil {
 		return nil, err
 	}
 
-	sigsList := make([]interface{}, 0, len(sigs))
-	for _, sig := range sigs {
-		sigsList = append(sigsList, map[string]interface{}{
-			"ed25519_pubkey": sig.SignerPublicKey,
-			"signature":      sig.SignatureBlob,
-			"timestamp":      sig.Timestamp,
-		})
+	entries := make([]models.SignatureEntry, len(sigs))
+	for i, sig := range sigs {
+		entries[i] = models.SignatureEntry{
+			Ed25519PubKey: sig.SignerPublicKey,
+			Signature:     sig.SignatureBlob,
+			Timestamp:     sig.Timestamp,
+		}
 	}
-
-	rootDict["signatures"] = sigsList
+	rootDict["signatures"] = entries
 
 	return bencode.Marshal(rootDict)
 }
 
-func (s *Service) wrapInTorrentFile(signedInfoBytes []byte) ([]byte, error) {
-	var signedInfoMap map[string]interface{}
-	if err := bencode.Unmarshal(signedInfoBytes, &signedInfoMap); err != nil {
-		return nil, err
+func (s *Service) VerifyTorrent(_ context.Context, file multipart.File) (models.TorrentVerificationReport, error) {
+	fileBytes, err := io.ReadAll(file)
+	if err != nil {
+		return models.TorrentVerificationReport{}, err
 	}
-
-	finalTorrentDict := map[string]interface{}{
-		"info": signedInfoMap,
-	}
-	return bencode.Marshal(finalTorrentDict)
+	return torrent_verifier.Verify(fileBytes)
 }

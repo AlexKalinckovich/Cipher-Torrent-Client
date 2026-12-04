@@ -2,8 +2,6 @@ import type {AxiosRequestConfig} from 'axios';
 import {type AuthLoginRequest, type AuthRegisterRequest, type AuthResponse, type ApiError } from '../types/model/models.ts';
 
 export class AuthMockHandlers {
-    public static readonly responsibility = "Intercept authentication requests and provide scenario-based mocked ApiError or AuthResponse";
-
     public handleLogin(config: AxiosRequestConfig): [number, AuthResponse | ApiError] {
         const body: AuthLoginRequest = JSON.parse(config.data);
         console.log(body)
@@ -15,7 +13,7 @@ export class AuthMockHandlers {
         if (body.email === 'admin@cipher.com' && body.password === 'Cipher123!') {
             return this.createSuccessResponse();
         }
-        return this.createErrorResponse(401, 'Invalid credentials or user does not exist', 'AUTH_INVALID_CREDENTIALS');
+        return this.createErrorResponse(401, 'Invalid credentials or user_mapper does not exist', 'AUTH_INVALID_CREDENTIALS');
     }
 
     public handleRegister(config: AxiosRequestConfig): [number, AuthResponse | ApiError] {

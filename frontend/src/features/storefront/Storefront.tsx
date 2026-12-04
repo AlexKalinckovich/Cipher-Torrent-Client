@@ -1,17 +1,18 @@
 import React, { useMemo, useState, useDeferredValue, useCallback } from 'react';
 import { Button, Empty, Spin, message, Input, Upload } from 'antd';
-import { ArrowLeftOutlined, FolderOpenOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons';
+import { ArrowLeftOutlined, FolderOpenOutlined, SearchOutlined,SafetyCertificateOutlined,  UploadOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useStoreTorrents } from '@/hooks/useStoreTorrents.ts';
 import { useAuth } from '@/AuthContext.tsx';
 import type { StoreTorrent, TorrentDTO, TorrentIdentity } from '@/types/model/models.ts';
-import { useAddTorrent, useCreateTorrent, useSignTorrent, useDeletePublishedTorrent } from '@/hooks/useTorrents.ts';
+import { useAddTorrent, useCreateTorrent, useSignTorrent, useDeletePublishedTorrent, useDownloadSignedTorrent } from '@/hooks/useTorrents.ts';
 import {
     pickDownloadFolder,
     getLastPickedFolder,
     type PickedFolder,
 } from '@/api/folderPickerService.ts';
+import { saveBlobAsFile } from '@/utils/downloadBlob.ts';
 import { StoreCard } from './components/StoreCard/StoreCard';
 import styles from './Storefront.module.css';
 
@@ -30,8 +31,10 @@ export const Storefront: React.FC = () => {
     const { mutateAsync: createTorrent, isPending: isCreating } = useCreateTorrent();
     const { mutateAsync: signTorrent, isPending: isSigning } = useSignTorrent();
     const { mutate: deletePublished } = useDeletePublishedTorrent();
+    const { mutate: downloadSignedTorrent } = useDownloadSignedTorrent();
     const [downloadingHash, setDownloadingHash] = React.useState<string | null>(null);
     const [deletingHash, setDeletingHash] = React.useState<string | null>(null);
+    const [downloadingFileHash, setDownloadingFileHash] = React.useState<string | null>(null);
     const [downloadFolder, setDownloadFolder] = React.useState<PickedFolder | null>(null);
     const [pickingFolder, setPickingFolder] = React.useState<boolean>(false);
 
@@ -113,8 +116,26 @@ export const Storefront: React.FC = () => {
         });
     }, [addTorrent, navigate, downloadFolder, handleChooseFolder]);
 
-    
-    
+    const handleDownloadFile = useCallback((torrent: StoreTorrent): void => {
+        const identity: TorrentIdentity = {
+            info_hash: torrent.info_hash,
+            creator_pub_key: torrent.creator_public_key,
+        };
+
+        setDownloadingFileHash(torrent.info_hash);
+        downloadSignedTorrent(identity, {
+            onSuccess: (blob: Blob): void => {
+                saveBlobAsFile(blob, `${torrent.info_hash}.torrent`);
+                void message.success(`Downloaded "${torrent.name}" torrent file`);
+                setDownloadingFileHash(null);
+            },
+            onError: (error: Error): void => {
+                void message.error(`Failed to download "${torrent.name}" torrent file: ${error.message}`);
+                setDownloadingFileHash(null);
+            },
+        });
+    }, [downloadSignedTorrent]);
+
     const handleDelete = useCallback((torrent: StoreTorrent): void => {
         const identity: TorrentIdentity = {
             info_hash: torrent.info_hash,
@@ -150,6 +171,10 @@ export const Storefront: React.FC = () => {
         }
     }, [createTorrent, signTorrent, queryClient]);
 
+    const handleOpenVerifier = useCallback((): void => {
+        navigate('/verify');
+    }, [navigate]);
+
     const renderTorrentContent = (): React.ReactNode => {
         if (prepared.length === 0) {
             return (
@@ -182,7 +207,9 @@ export const Storefront: React.FC = () => {
                             downloadingHash === item.torrent.info_hash
                         }
                         isDeleting={deletingHash === item.torrent.info_hash}
+                        isDownloadingFile={downloadingFileHash === item.torrent.info_hash}
                         onDownload={() => handleDownload(item.torrent)}
+                        onDownloadFile={() => handleDownloadFile(item.torrent)}
                         onDelete={() => handleDelete(item.torrent)}
                     />
                 ))}
@@ -221,6 +248,12 @@ export const Storefront: React.FC = () => {
                 </Button>
                 <h1 className={styles.title}>Torrent Storefront</h1>
                 <div className={styles.headerActions}>
+                    <Button
+                        icon={<SafetyCertificateOutlined />}
+                        onClick={handleOpenVerifier}
+                    >
+                        Verify signatures
+                    </Button>
                     <Button
                         icon={<FolderOpenOutlined />}
                         loading={pickingFolder}

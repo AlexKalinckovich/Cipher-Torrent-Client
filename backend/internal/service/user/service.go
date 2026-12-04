@@ -2,34 +2,27 @@ package user
 
 import (
 	"context"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/mapper/user_mapper"
 	"time"
 
 	db "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/user/generated"
-	storagePorts "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/storage/ports"
 	serviceErrors "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/custom_errors/crypto_errors"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/dpki"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/security"
+	storagePorts "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/storage/ports"
 	userModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/user"
 )
 
 type UserService struct {
 	repository  UserRepositoryPort
-	mapper      UserMapperPort
 	validator   UserValidatorPort
 	crypto      security.CryptoServicePort
 	avatarStore storagePorts.AvatarStoragePort
 }
 
-func NewUserService(
-	repository UserRepositoryPort,
-	mapper UserMapperPort,
-	validator UserValidatorPort,
-	crypto security.CryptoServicePort,
-	avatarStore storagePorts.AvatarStoragePort,
-) *UserService {
+func NewUserService(repository UserRepositoryPort, validator UserValidatorPort, crypto security.CryptoServicePort, avatarStore storagePorts.AvatarStoragePort) *UserService {
 	return &UserService{
 		repository:  repository,
-		mapper:      mapper,
 		validator:   validator,
 		crypto:      crypto,
 		avatarStore: avatarStore,
@@ -133,7 +126,6 @@ func (s *UserService) UpdateAvatar(ctx context.Context, id int64, fileBytes []by
 		return userModel.UserFull{}, err
 	}
 
-	// Store the new avatar in MinIO under a unique per-user path.
 	avatarPath, err := s.avatarStore.UploadAvatar(ctx, storagePorts.AvatarUploadRequest{
 		PublicKey: userRow.PublicKey,
 		FileBytes: fileBytes,
@@ -159,7 +151,7 @@ func (s *UserService) fetchUserFull(ctx context.Context, userRow db.User) (userM
 	if err != nil {
 		return userModel.UserFull{}, err
 	}
-	return s.mapper.ToUserFullDTO(userRow, statsRow), nil
+	return user_mapper.ToUserFullDTO(userRow, statsRow), nil
 }
 
 func (s *UserService) GetPasswordHash(ctx context.Context, email string) (string, error) {

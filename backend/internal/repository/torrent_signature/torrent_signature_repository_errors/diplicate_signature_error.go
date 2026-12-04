@@ -15,7 +15,7 @@ func NewDuplicateSignatureError() *DuplicateSignatureError {
 }
 
 func (e *DuplicateSignatureError) Error() string {
-	return "user has already signed this torrent"
+	return "user_mapper has already signed this torrent_mapper"
 }
 
 func (e *DuplicateSignatureError) Code() abstract_error_code.ErrorCode {

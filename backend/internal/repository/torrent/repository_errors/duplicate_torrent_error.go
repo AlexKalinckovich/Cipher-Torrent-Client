@@ -17,7 +17,7 @@ func (e *DuplicateTorrentError) Code() abstract_error_code.ErrorCode {
 }
 
 func (e *DuplicateTorrentError) Error() string {
-	return "torrent with this info_hash already exists"
+	return "torrent_mapper with this info_hash already exists"
 }
 
 func (e *DuplicateTorrentError) Handle() transport.HTTPResponse {

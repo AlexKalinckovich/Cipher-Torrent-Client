@@ -34,6 +34,8 @@ export const formatStatValue = (name: string, value: number): string => {
     return value.toString();
 };
 
+export const formatAsBytes = (value: number): string => formatBytes(value);
+
 export const buildTrafficData = (stats?: UserStats): StatItem[] => {
     if (!stats) {
         return [];

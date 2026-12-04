@@ -1,21 +1,22 @@
 package models
 
 import (
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
 	"mime/multipart"
 )
 
-// TorrentIdentity represents the unique identity of a torrent
+type TorrentIdentityRequest struct {
+	InfoHash      string `json:"info_hash"`
+	CreatorPubKey string `json:"creator_pub_key"`
+}
+
 type TorrentIdentity struct {
 	InfoHash      []byte
 	CreatorPubKey []byte
 }
 
-// UserTorrentIdentity extends TorrentIdentity with user context
 type UserTorrentIdentity struct {
-	UserID        int64
-	InfoHash      []byte
-	CreatorPubKey []byte
+	UserID int64
+	TorrentIdentity
 }
 
 type CreateTorrentRequest struct {
@@ -24,30 +25,11 @@ type CreateTorrentRequest struct {
 	CreatorPublicKey []byte
 }
 
-// AddTorrentRequest represents a request to add an existing torrent to user's list
-type AddTorrentRequest struct {
-	UserID        int64
-	InfoHash      []byte
-	CreatorPubKey []byte
+type UserTorrentProgressRequest struct {
+	UserTorrentIdentity
+	Progress float32
 }
 
-// UpdateTorrentStatusRequest represents a request to update torrent status
-type UpdateTorrentStatusRequest struct {
-	UserID        int64
-	InfoHash      []byte
-	CreatorPubKey []byte
-	Status        torrentModel.TorrentStatus
-}
-
-// UpdateTorrentProgressRequest represents a request to update torrent progress
-type UpdateTorrentProgressRequest struct {
-	UserID        int64
-	InfoHash      []byte
-	CreatorPubKey []byte
-	Progress      float32
-}
-
-// ProgressUpdateBody represents the JSON body for progress updates
 type ProgressUpdateBody struct {
 	Progress float32 `json:"progress"`
 }

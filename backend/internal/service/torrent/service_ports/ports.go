@@ -2,29 +2,25 @@ package service_ports
 
 import (
 	"context"
-	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
-	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent"
-	"github.com/anacrolix/torrent/metainfo"
 	"mime/multipart"
-)
 
-type CreateTorrentServiceRequest = models.CreateTorrentRequest
-type AddTorrentServiceRequest = models.AddTorrentRequest
-type TorrentIdentityServiceRequest = models.UserTorrentIdentity
-type UpdateProgressServiceRequest = models.UpdateTorrentProgressRequest
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
+	torrentModel "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/torrent_model"
+	"github.com/anacrolix/torrent/metainfo"
+)
 
 type TorrentServicePort interface {
 	Inspect(file multipart.File) (torrentModel.TorrentEntity, error)
-	Create(ctx context.Context, req CreateTorrentServiceRequest) (torrentModel.TorrentDTO, error)
-	Add(ctx context.Context, req AddTorrentServiceRequest) error
-	GetByInfoHash(ctx context.Context, req TorrentIdentityServiceRequest) (torrentModel.TorrentEntity, error)
+	Create(ctx context.Context, req models.CreateTorrentRequest) (torrentModel.TorrentDTO, error)
+	Add(ctx context.Context, req models.UserTorrentIdentity) error
+	GetByInfoHash(ctx context.Context, req models.TorrentIdentity) (torrentModel.TorrentEntity, error)
 	GetUserTorrents(ctx context.Context, userID int64) ([]torrentModel.TorrentDTO, error)
 	GetStoreTorrents(ctx context.Context) ([]torrentModel.StoreTorrentDTO, error)
-	PauseTorrent(ctx context.Context, req TorrentIdentityServiceRequest) error
-	ResumeTorrent(ctx context.Context, req TorrentIdentityServiceRequest) error
-	UpdateProgress(ctx context.Context, req UpdateProgressServiceRequest) error
-	DeleteTorrent(ctx context.Context, req TorrentIdentityServiceRequest) error
-	DeletePublishedTorrent(ctx context.Context, req TorrentIdentityServiceRequest) error
+	PauseTorrent(ctx context.Context, req models.UserTorrentIdentity) error
+	ResumeTorrent(ctx context.Context, req models.UserTorrentIdentity) error
+	UpdateProgress(ctx context.Context, req models.UserTorrentProgressRequest) error
+	DeleteTorrent(ctx context.Context, req models.UserTorrentIdentity) error
+	DeletePublishedTorrent(ctx context.Context, req models.UserTorrentIdentity) error
 }
 
 type TorrentEngine interface {

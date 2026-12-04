@@ -50,9 +50,15 @@ export const PublicKeyBlock: React.FC<PublicKeyBlockProps> = ({ publicKey }) => 
 
 interface ProfileLeftPanelProps {
     user: UserFull;
+    showPublicKey?: boolean;
+    showStoreButton?: boolean;
 }
 
-export const ProfileLeftPanel: React.FC<ProfileLeftPanelProps> = ({ user }) => {
+export const ProfileLeftPanel: React.FC<ProfileLeftPanelProps> = ({
+    user,
+    showPublicKey = true,
+    showStoreButton = true,
+}) => {
     const navigate = useNavigate();
 
     const handleOpenStore = useCallback((): void => {
@@ -65,17 +71,19 @@ export const ProfileLeftPanel: React.FC<ProfileLeftPanelProps> = ({ user }) => {
                 <img src="/favicon.svg" alt="Avatar" className={styles.avatarImage} />
             </div>
             <InfoBlock label="Nickname" value={user.nickname} />
-            <PublicKeyBlock publicKey={user.public_key} />
+            {showPublicKey && <PublicKeyBlock publicKey={user.public_key} />}
             <InfoBlock label="Created At" value={formatDate(user.created_at)} />
             <InfoBlock label="Role" value={user.role ?? 'user'} />
-            <button
-                type="button"
-                className={styles.storeButton}
-                onClick={handleOpenStore}
-            >
-                <AppstoreOutlined />
-                <span>View Torrent Catalog</span>
-            </button>
+            {showStoreButton && (
+                <button
+                    type="button"
+                    className={styles.storeButton}
+                    onClick={handleOpenStore}
+                >
+                    <AppstoreOutlined />
+                    <span>View Torrent Catalog</span>
+                </button>
+            )}
         </div>
     );
 };

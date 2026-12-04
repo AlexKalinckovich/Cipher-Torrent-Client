@@ -9,5 +9,5 @@ func (UserEntity) EntityCode() abstract_error_code.ErrorCode {
 }
 
 func (UserEntity) EntityName() string {
-	return "user"
+	return "user_mapper"
 }

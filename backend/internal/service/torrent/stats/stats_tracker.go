@@ -10,22 +10,20 @@ import (
 	"sync"
 	"time"
 
-	repository_port "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/torrent/repository_ports"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/repository/user"
 	generated "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/service/user/generated"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/model/packet"
 )
 
-// ProgressRepository persists a torrent's download progress for a user so it
-// survives pause/resume and reloads.
 type ProgressRepository interface {
-	UpdateUserTorrentProgress(ctx context.Context, req repository_port.UpdateProgressRepositoryRequest) error
+	UpdateUserTorrentProgress(ctx context.Context, req models.UserTorrentProgressRequest) error
 }
 
 type torrentState struct {
-	infoHashHex       string
-	creatorPubKeyB64  string
-	userID            int64
+	infoHashHex         string
+	creatorPubKeyB64    string
+	userID              int64
 	lastDownloadedBytes int64
 	lastUploadedBytes   int64
 	lastUpdateTime      time.Time
@@ -38,21 +36,21 @@ type userDelta struct {
 }
 
 type StatsTracker struct {
-	broker            ports.EventBroker
-	userRepo          *user.UserRepository
-	progressRepo      ProgressRepository
-	torrentMap        map[string]int64
-	torrentStates     map[string]*torrentState
-	mu                sync.Mutex
+	broker        ports.EventBroker
+	userRepo      *user.UserRepository
+	progressRepo  ProgressRepository
+	torrentMap    map[string]int64
+	torrentStates map[string]*torrentState
+	mu            sync.Mutex
 }
 
 func NewStatsTracker(broker ports.EventBroker, userRepo *user.UserRepository, progressRepo ProgressRepository) *StatsTracker {
 	tracker := &StatsTracker{
-		broker:            broker,
-		userRepo:          userRepo,
-		progressRepo:      progressRepo,
-		torrentMap:        make(map[string]int64),
-		torrentStates:     make(map[string]*torrentState),
+		broker:        broker,
+		userRepo:      userRepo,
+		progressRepo:  progressRepo,
+		torrentMap:    make(map[string]int64),
+		torrentStates: make(map[string]*torrentState),
 	}
 	go tracker.listenToProgress()
 	go tracker.periodicStatsUpdate()
@@ -88,7 +86,7 @@ func (t *StatsTracker) RegisterTorrent(infoHash, creatorPubKey string, userID in
 		userID:           userID,
 		lastUpdateTime:   time.Now(),
 	}
-	log.Printf("[STATS] Registered torrent: %s for user %d", key, userID)
+	log.Printf("[STATS] Registered torrent_mapper: %s for user_mapper %d", key, userID)
 }
 
 func (t *StatsTracker) UnregisterTorrent(infoHash, creatorPubKey string) {
@@ -109,7 +107,7 @@ func (t *StatsTracker) extractAndRemoveState(key string) *torrentState {
 	}
 	delete(t.torrentStates, key)
 	delete(t.torrentMap, key)
-	log.Printf("[STATS] Unregistered torrent: %s", key)
+	log.Printf("[STATS] Unregistered torrent_mapper: %s", key)
 	return state
 }
 
@@ -158,7 +156,6 @@ func (t *StatsTracker) applyProgressDelta(progress *packet.ProgressLog) {
 	state.lastDownloadedBytes += progress.DownloadSpeedBps * int64(elapsed)
 	state.lastUploadedBytes += progress.UploadSpeedBps * int64(elapsed)
 	state.lastUpdateTime = now
-	// Track the latest completed fraction so we can persist it on the periodic flush.
 	state.lastProgress = progress.Progress
 	log.Printf("[STATS] ✅ applied delta key=%q downloaded+=%d uploaded+=%d progress=%.4f", key, progress.DownloadSpeedBps*int64(elapsed), progress.UploadSpeedBps*int64(elapsed), progress.Progress)
 }
@@ -185,23 +182,22 @@ func (t *StatsTracker) flushStatsToDB() {
 	t.persistProgressUpdates(progressUpdates)
 }
 
-// extractAndResetDeltas snapshots the byte deltas and the latest progress for
-// every tracked torrent, then resets the byte counters. Progress is kept in
-// state (not reset) and read from a separate, locked snapshot.
-func (t *StatsTracker) extractAndResetDeltas() (map[int64]userDelta, []repository_port.UpdateProgressRepositoryRequest) {
+func (t *StatsTracker) extractAndResetDeltas() (map[int64]userDelta, []models.UserTorrentProgressRequest) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	userDeltas := make(map[int64]userDelta)
-	progressUpdates := make([]repository_port.UpdateProgressRepositoryRequest, 0, len(t.torrentStates))
+	progressUpdates := make([]models.UserTorrentProgressRequest, 0, len(t.torrentStates))
 	for _, state := range t.torrentStates {
 		t.accumulateDelta(userDeltas, state)
 		if state.lastProgress > 0 {
-			progressUpdates = append(progressUpdates, repository_port.UpdateProgressRepositoryRequest{
-				UserID:        state.userID,
-				InfoHash:      hexDecode(state.infoHashHex),
-				CreatorPubKey: base64Decode(state.creatorPubKeyB64),
-				// The engine reports progress as a 0..1 fraction; the DB and the
-				// Dashboard render it as a percentage, so convert here.
+			progressUpdates = append(progressUpdates, models.UserTorrentProgressRequest{
+				UserTorrentIdentity: models.UserTorrentIdentity{
+					UserID: state.userID,
+					TorrentIdentity: models.TorrentIdentity{
+						InfoHash:      hexDecode(state.infoHashHex),
+						CreatorPubKey: base64Decode(state.creatorPubKeyB64),
+					},
+				},
 				Progress: state.lastProgress * 100,
 			})
 		}
@@ -221,16 +217,14 @@ func (t *StatsTracker) accumulateDelta(userDeltas map[int64]userDelta, state *to
 	state.lastUploadedBytes = 0
 }
 
-// persistProgressUpdates writes the latest known progress fraction to the DB
-// so a torrent keeps its progress across pause/resume and page reloads.
-func (t *StatsTracker) persistProgressUpdates(updates []repository_port.UpdateProgressRepositoryRequest) {
+func (t *StatsTracker) persistProgressUpdates(updates []models.UserTorrentProgressRequest) {
 	ctx := context.Background()
 	for _, update := range updates {
 		if err := t.progressRepo.UpdateUserTorrentProgress(ctx, update); err != nil {
-			log.Printf("[STATS] Failed to persist progress for user %d torrent %s: %v", update.UserID, hex.EncodeToString(update.InfoHash), err)
+			log.Printf("[STATS] Failed to persist progress for user_mapper %d torrent_mapper %s: %v", update.UserID, hex.EncodeToString(update.InfoHash), err)
 			continue
 		}
-		log.Printf("[STATS] ✅ persisted progress user=%d torrent=%s progress=%.4f", update.UserID, hex.EncodeToString(update.InfoHash), update.Progress)
+		log.Printf("[STATS] ✅ persisted progress user_mapper=%d torrent_mapper=%s progress=%.4f", update.UserID, hex.EncodeToString(update.InfoHash), update.Progress)
 	}
 }
 
@@ -264,10 +258,10 @@ func (t *StatsTracker) updateUserStatsInDB(ctx context.Context, userID int64, de
 	}
 	params := t.buildUpdateStatsParams(userID, currentStats, delta)
 	if err := t.userRepo.UpdateStats(ctx, params); err != nil {
-		log.Printf("[STATS] Failed to update stats for user %d: %v", userID, err)
+		log.Printf("[STATS] Failed to update stats for user_mapper %d: %v", userID, err)
 		return
 	}
-	log.Printf("[STATS] Successfully updated stats for user %d: downloaded=%d, uploaded=%d", userID, delta.downloaded, delta.uploaded)
+	log.Printf("[STATS] Successfully updated stats for user_mapper %d: downloaded=%d, uploaded=%d", userID, delta.downloaded, delta.uploaded)
 }
 
 func (t *StatsTracker) flushSingleTorrent(userID int64, downloaded, uploaded int64) {
@@ -278,15 +272,15 @@ func (t *StatsTracker) flushSingleTorrent(userID int64, downloaded, uploaded int
 	}
 	params := t.buildUpdateStatsParams(userID, currentStats, userDelta{downloaded: downloaded, uploaded: uploaded})
 	if err := t.userRepo.UpdateStats(ctx, params); err != nil {
-		log.Printf("[STATS] Failed to update stats for user %d: %v", userID, err)
+		log.Printf("[STATS] Failed to update stats for user_mapper %d: %v", userID, err)
 		return
 	}
-	log.Printf("[STATS] Successfully flushed final stats for user %d: downloaded=%d, uploaded=%d", userID, downloaded, uploaded)
+	log.Printf("[STATS] Successfully flushed final stats for user_mapper %d: downloaded=%d, uploaded=%d", userID, downloaded, uploaded)
 }
 
 func (t *StatsTracker) handleStatsError(err error, userID int64, action string) bool {
 	if err != nil {
-		log.Printf("[STATS] Failed to %s current stats for user %d: %v", action, userID, err)
+		log.Printf("[STATS] Failed to %s current stats for user_mapper %d: %v", action, userID, err)
 		return true
 	}
 	return false

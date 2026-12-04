@@ -8,7 +8,7 @@ import (
 	"io"
 	"log"
 
-	storage_ports "github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/storage/ports"
+	"github.com/AlexKalinckovich/Cipher-Torrent-Client/backend/internal/shared/models"
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
 )
@@ -55,9 +55,9 @@ func NewMinioStorageRepository(
 	return &MinioStorageRepository{client: client, bucketName: bucketName}, nil
 }
 
-func (r *MinioStorageRepository) UploadBaseTorrent(ctx context.Context, req storage_ports.StorageUploadRequest) error {
-	key := r.buildObjectKey(req.InfoHash, req.CreatorPubKey)
-	return r.putObject(ctx, key, req.FileBytes)
+func (r *MinioStorageRepository) UploadBaseTorrent(ctx context.Context, identity models.TorrentIdentity, fileBytes []byte) error {
+	key := r.buildObjectKey(identity.InfoHash, identity.CreatorPubKey)
+	return r.putObject(ctx, key, fileBytes)
 }
 
 func (r *MinioStorageRepository) putObject(ctx context.Context, key string, data []byte) error {
@@ -67,8 +67,8 @@ func (r *MinioStorageRepository) putObject(ctx context.Context, key string, data
 	return err
 }
 
-func (r *MinioStorageRepository) DownloadBaseTorrent(ctx context.Context, req storage_ports.StorageIdentityRequest) ([]byte, error) {
-	key := r.buildObjectKey(req.InfoHash, req.CreatorPubKey)
+func (r *MinioStorageRepository) DownloadBaseTorrent(ctx context.Context, identity models.TorrentIdentity) ([]byte, error) {
+	key := r.buildObjectKey(identity.InfoHash, identity.CreatorPubKey)
 	return r.getObject(ctx, key)
 }
 
@@ -86,11 +86,11 @@ func (r *MinioStorageRepository) readAndCloseObject(obj *minio.Object) ([]byte, 
 	return io.ReadAll(obj)
 }
 
-func (r *MinioStorageRepository) DeleteTorrent(ctx context.Context, req storage_ports.StorageIdentityRequest) error {
-	key := r.buildObjectKey(req.InfoHash, req.CreatorPubKey)
+func (r *MinioStorageRepository) DeleteTorrent(ctx context.Context, identity models.TorrentIdentity) error {
+	key := r.buildObjectKey(identity.InfoHash, identity.CreatorPubKey)
 	return r.client.RemoveObject(ctx, r.bucketName, key, minio.RemoveObjectOptions{})
 }
 
 func (r *MinioStorageRepository) buildObjectKey(infoHash []byte, creatorPubKey []byte) string {
-	return fmt.Sprintf("torrents/%s/%s.torrent", hex.EncodeToString(infoHash), hex.EncodeToString(creatorPubKey))
+	return fmt.Sprintf("torrents/%s/%s.torrent_mapper", hex.EncodeToString(infoHash), hex.EncodeToString(creatorPubKey))
 }

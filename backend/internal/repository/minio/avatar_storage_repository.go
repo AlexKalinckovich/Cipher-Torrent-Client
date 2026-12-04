@@ -11,12 +11,7 @@ import (
 	"github.com/minio/minio-go/v7"
 )
 
-// AvatarStorageRepository stores user profile images in MinIO under a unique
-// per-user path derived from their public key, e.g.
-//
-//	avatars/<base64url(public_key)>/avatar.<ext>
-//
-// The object key is persisted in users.avatar_path so it can be served/refreshed.
+type AvatarStorageRepository struct 
 type AvatarStorageRepository struct {
 	client     *minio.Client
 	bucketName string
@@ -45,8 +40,6 @@ func (r *AvatarStorageRepository) UploadAvatar(ctx context.Context, req storage_
 }
 
 func (r *AvatarStorageRepository) DeleteAvatar(ctx context.Context, publicKey []byte) error {
-	// Remove any existing avatar object regardless of extension by listing the
-	// per-user directory prefix.
 	prefix := fmt.Sprintf("avatars/%s/", encodePublicKey(publicKey))
 	objectCh := r.client.ListObjects(ctx, r.bucketName, minio.ListObjectsOptions{Prefix: prefix, Recursive: true})
 	for obj := range objectCh {

@@ -1,23 +1,23 @@
 version: "2"
 sql:
-  - schema: "user/schema"
+  - schema: "user_mapper/schema"
     queries:
-      - "user/queries/users.sql"
-      - "user/queries/user_stats.sql"
+      - "user_mapper/queries/users.sql"
+      - "user_mapper/queries/user_stats.sql"
     gen:
       go:
         package: "repository"
-        out: "../internal/service/user/generated"
+        out: "../internal/service/user_mapper/generated"
     engine: mysql
 
   - schema:
-      - "user/schema"       # <--- Важно: сначала user
-      - "torrent/schema"    # <--- Потом torrent
+      - "user_mapper/schema"
+      - "torrent_mapper/schema"
     queries:
-      - "torrent/queries/torrents.sql"
-      - "torrent/queries/torrent_signatures.sql" # Можно объединить в один блок, если пакет одинаковый
+      - "torrent_mapper/queries/torrents.sql"
+      - "torrent_mapper/queries/torrent_signatures.sql"
     gen:
       go:
         package: "repository"
-        out: "../internal/service/torrent/generated"
+        out: "../internal/service/torrent_mapper/generated"
     engine: mysql

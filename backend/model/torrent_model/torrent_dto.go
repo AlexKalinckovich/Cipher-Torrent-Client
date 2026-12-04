@@ -1,4 +1,4 @@
-package torrent
+package torrent_model
 
 import (
 	"time"
@@ -7,8 +7,8 @@ import (
 type EventType string
 
 const (
-	EventTypeProgress   EventType = "torrent:progress"
-	EventTypeSigned     EventType = "torrent:signed"
+	EventTypeProgress   EventType = "torrent_mapper:progress"
+	EventTypeSigned     EventType = "torrent_mapper:signed"
 	EventTypePeer       EventType = "peer:connected"
 	EventTypeReputation EventType = "reputation:update"
 	EventTypePacket     EventType = "packet"
@@ -27,8 +27,8 @@ type TorrentDTO struct {
 	Signatures       []SignatureDTO `json:"signatures"`
 }
 
-// StoreTorrentDTO is a lightweight descriptor of a published torrent shown in the
-// storefront: identity + metadata only, no user-specific status/progress.
+// StoreTorrentDTO is a lightweight descriptor of a published torrent_mapper shown in the
+// storefront: identity + metadata only, no user_mapper-specific status/progress.
 type StoreTorrentDTO struct {
 	InfoHash         string    `json:"info_hash"`
 	CreatorPublicKey string    `json:"creator_public_key"`

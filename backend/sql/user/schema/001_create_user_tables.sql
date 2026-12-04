@@ -4,7 +4,7 @@ CREATE TABLE users (
                        email VARCHAR(255) NOT NULL UNIQUE,
                        public_key TEXT NOT NULL,
                        nickname VARCHAR(255) NOT NULL,
-                       role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
+                       role ENUM('user_mapper', 'admin') NOT NULL DEFAULT 'user_mapper',
                        created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

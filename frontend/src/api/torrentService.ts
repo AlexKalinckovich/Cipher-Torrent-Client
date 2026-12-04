@@ -3,6 +3,7 @@ import type {
     TorrentDTO,
     TorrentEntity,
     TorrentIdentity,
+    TorrentVerificationReport,
     ProgressUpdateRequest,
     StoreTorrent
 } from '../types/model/models.ts'; // Adjust import path to your models file
@@ -11,7 +12,7 @@ export class TorrentService {
 
     /**
      * GET /torrents/
-     * Fetches all torrents for the authenticated user.
+     * Fetches all torrents for the authenticated user_mapper.
      */
     public async getTorrents(): Promise<TorrentDTO[]> {
         const response = await api.get<TorrentDTO[]>('/torrents/');
@@ -20,7 +21,7 @@ export class TorrentService {
 
     /**
      * POST /torrents/create
-     * Uploads a new torrent file (multipart/form-data).
+     * Uploads a new torrent_mapper file (multipart/form-data).
      */
     public async createTorrent(file: File): Promise<TorrentDTO> {
         const formData = new FormData();
@@ -33,8 +34,22 @@ export class TorrentService {
     }
 
     /**
+     * POST /torrents/verify
+     * Verifies every signature embedded in an uploaded torrent file.
+     */
+    public async verifyTorrent(file: File): Promise<TorrentVerificationReport> {
+        const formData = new FormData();
+        formData.append('torrent_file', file);
+
+        const response = await api.post<TorrentVerificationReport>('/torrents/verify', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+        });
+        return response.data;
+    }
+
+    /**
      * POST /torrents/add
-     * Adds an existing torrent to the user's list by identity (JSON body).
+     * Adds an existing torrent_mapper to the user_mapper's list by identity (JSON body).
      */
     public async addTorrent(identity: TorrentIdentity): Promise<void> {
         await api.post('/torrents/add', identity);
@@ -42,7 +57,7 @@ export class TorrentService {
 
     /**
      * GET /torrents/info?info_hash=...&creator_pub_key=...
-     * Fetches a specific torrent entity by identity (Query params).
+     * Fetches a specific torrent_mapper torrent_entity_mapper by identity (Query params).
      */
     public async getTorrentByIdentity(identity: TorrentIdentity): Promise<TorrentEntity> {
         const params = new URLSearchParams({
@@ -55,7 +70,7 @@ export class TorrentService {
 
     /**
      * POST /torrents/pause
-     * Pauses a torrent (JSON body).
+     * Pauses a torrent_mapper (JSON body).
      */
     public async pauseTorrent(identity: TorrentIdentity): Promise<void> {
         await api.post('/torrents/pause', identity);
@@ -63,7 +78,7 @@ export class TorrentService {
 
     /**
      * POST /torrents/resume
-     * Resumes a torrent (JSON body).
+     * Resumes a torrent_mapper (JSON body).
      */
     public async resumeTorrent(identity: TorrentIdentity): Promise<void> {
         await api.post('/torrents/resume', identity);
@@ -71,7 +86,7 @@ export class TorrentService {
 
     /**
      * POST /torrents/progress
-     * Updates the download progress of a torrent (JSON body).
+     * Updates the download progress of a torrent_mapper (JSON body).
      */
     public async updateProgress(identity: TorrentIdentity, progress: number): Promise<void> {
         const req: ProgressUpdateRequest = { ...identity, progress };
@@ -80,7 +95,7 @@ export class TorrentService {
 
     /**
      * DELETE /torrents/
-     * Removes a torrent from the CURRENT user's library only (JSON body).
+     * Removes a torrent_mapper from the CURRENT user_mapper's library only (JSON body).
      * Does NOT delete the shared MinIO object.
      * Note: Axios requires the `data` property to send a body in a DELETE request.
      */
@@ -90,7 +105,7 @@ export class TorrentService {
 
     /**
      * DELETE /torrents/published
-     * Deletes a published torrent from the store entirely: MinIO object + DB row
+     * Deletes a published torrent_mapper from the store entirely: MinIO object + DB row
      * (cascades to all users' libraries).
      */
     public async deletePublishedTorrent(identity: TorrentIdentity): Promise<void> {
@@ -99,10 +114,17 @@ export class TorrentService {
 
     /**
      * POST /torrents/sign
-     * Signs a torrent using the user's DPKI keys (JSON body).
+     * Signs a torrent_mapper using the user_mapper's DPKI keys (JSON body).
      */
     public async signTorrent(identity: TorrentIdentity): Promise<TorrentDTO> {
         const response = await api.post<TorrentDTO>('/torrents/sign', identity);
+        return response.data;
+    }
+
+    public async downloadSignedTorrent(identity: TorrentIdentity): Promise<Blob> {
+        const response = await api.post<Blob>('/torrents/download', identity, {
+            responseType: 'blob'
+        });
         return response.data;
     }
 
