@@ -134,3 +134,21 @@
     from { transform: translateY(20px); opacity: 0; }
     to { transform: translateY(0); opacity: 1; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .overlay {
+        animation: none;
+    }
+
+    .modal {
+        animation: none;
+    }
+
+    .closeBtn {
+        transition: color 0.3s ease, text-shadow 0.3s ease;
+    }
+
+    .closeBtn:hover {
+        transform: none;
+    }
+}
