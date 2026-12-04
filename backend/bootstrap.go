@@ -37,8 +37,8 @@ import (
 )
 
 func bootstrapModules(rg *gin.RouterGroup, conn *sql.DB, redisClient *redis.Client) {
-	minioClient, bucketName := initializeMinioClient()
-	userSvc := bootstrapUserModule(rg, conn, minioClient, bucketName)
+	minioClientModule, bucketName := initializeMinioClient()
+	userSvc := bootstrapUserModule(rg, conn, minioClientModule, bucketName)
 	bootstrapAuthModule(rg, redisClient, userSvc)
 	bootstrapTorrentModule(rg, conn, redisClient)
 	bootstrapTorrentSignatureModule(rg, conn)

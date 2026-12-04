@@ -69,7 +69,7 @@ export async function getLastPickedFolder(): Promise<PickedFolder | null> {
             const all = tx.objectStore(STORE_NAME).getAll();
             all.onsuccess = () => {
                 const folders = all.result as PickedFolder[];
-                resolve(folders.length > 0 ? folders[folders.length - 1] : null);
+                resolve(folders.at(-1) ?? null);
             };
             all.onerror = () => reject(all.error ?? new Error('Failed to read the download folder'));
         });

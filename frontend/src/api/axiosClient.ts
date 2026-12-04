@@ -50,14 +50,14 @@ export class HttpClient {
         return config;
     }
 
-    private async handleUnauthorized(error: AxiosError): Promise<AxiosResponse | unknown> {
+    private async handleUnauthorized(error: AxiosError): Promise<AxiosResponse> {
         if (error.response?.status === 401) {
             return this.tryTokenRefresh(error.config as InternalAxiosRequestConfig);
         }
         throw error;
     }
 
-    private async tryTokenRefresh(originalConfig: InternalAxiosRequestConfig): Promise<AxiosResponse | unknown> {
+    private async tryTokenRefresh(originalConfig: InternalAxiosRequestConfig): Promise<AxiosResponse> {
         try {
             return await this.executeRefreshSequence(originalConfig);
         } catch (refreshError) {

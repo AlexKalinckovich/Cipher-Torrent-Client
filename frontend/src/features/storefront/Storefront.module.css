@@ -98,3 +98,10 @@
     justify-content: center;
     min-height: 40vh;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .backgroundBlob1,
+    .backgroundBlob2 {
+        animation: none;
+    }
+}

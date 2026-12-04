@@ -11,7 +11,6 @@ import (
 	"github.com/minio/minio-go/v7"
 )
 
-type AvatarStorageRepository struct 
 type AvatarStorageRepository struct {
 	client     *minio.Client
 	bucketName string
